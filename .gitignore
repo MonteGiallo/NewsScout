@@ -1,0 +1,43 @@
+# Python bytecode - file compilati che Python genera automaticamente
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments - dipendenze locali, non condivise
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables - CRITICAL: contiene API keys
+.env
+.env.local
+
+# IDE/Editor files - preferenze personali
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Testing cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# uv lock file - opzionale, alcuni lo committano, altri no
+# Commentato per ora - deciderai dopo
+# uv.lock
