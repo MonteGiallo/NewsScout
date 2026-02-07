@@ -1,76 +1,33 @@
-# NewsScout
-
-AI-powered news aggregator built with Anthropic's Claude SDK.
-
-## Features
-
-- 🔍 **Autonomous News Search** - Claude uses tool calling to search external news APIs
-- ⚡ **Streaming Responses** - Real-time progressive text generation
-- 💬 **Multi-turn Conversations** - Maintains context across queries
-- 🛡️ **Error Handling** - Graceful degradation when APIs fail
-- 🧪 **Mock-first Development** - Test without consuming API quotas
-
-## Tech Stack
-
-- **LLM:** Anthropic Claude (Haiku 4.5 for development, Sonnet 4.5 for production)
-- **News API:** NewsAPI.org
-- **Package Manager:** uv
-- **Python:** 3.12+
-
 ## Setup
+
+1. Clone the repository:
 ```bash
-# Clone repo
 git clone https://github.com/Montegiallo/NewsScout.git
 cd NewsScout
-
-# Create virtual environment
-uv venv
-
-# Install dependencies
-uv sync
-
-# Configure API keys
-cp .env.example .env
-# Edit .env with your keys:
-# ANTHROPIC_API_KEY=your-key
-# NEWSAPI_KEY=your-key
 ```
 
-## Usage
+2. Create virtual environment:
 ```bash
-# Interactive CLI
-uv run python scripts/newsscout_cli.py
-
-# Run tests
-uv run python tests/test_fetcher.py
+uv venv
+source .venv/bin/activate  # Su Windows: .venv\Scripts\activate
 ```
 
-## Project Structure
-```
-newsscout/
-├── newsscout/          # Core package
-│   └── components/     # Modular components
-├── tests/              # Test suite
-├── scripts/            # Demo scripts
-└── .env                # API keys (not tracked)
+3. Install dependencies:
+```bash
+uv sync
 ```
 
-## Development Status
+4. Configure API keys:
+```bash
+cp .env.example .env
+# Edit .env and add your real API keys
+```
 
-🚧 **In Development** - Learning project for Anthropic SDK mastery
+5. Get your API keys:
+- Anthropic: https://console.anthropic.com/
+- NewsAPI: https://newsapi.org/register
 
-**Completed:**
-- ✅ Tool use implementation
-- ✅ Streaming responses
-- ✅ Multi-turn conversations
-- ✅ NewsAPI integration
-
-**Roadmap:**
-- ⏳ Prompt caching
-- ⏳ Batch processing
-- ⏳ MCP integration
-- ⏳ Web UI
-
-## License
-
-MIT (or your choice)
+6. Run the CLI:
+```bash
+uv run src/cli.py
+```
