@@ -15,6 +15,19 @@ class NewsFetcher:
         )
         self.newsapi_key = newsapi_key or os.environ.get ("NEWSAPI_KEY")
         self.use_mock = use_mock # Flag per test - tieni il mock disponibile
+        # System prompt - cached per risparmiare token nelle iterazioni dell'agentic loop
+        self.system = [
+            {
+                "type": "text",
+                "text": (
+                    "You are a news research assistant. Use the search_news_api tool "
+                    "to find relevant articles, then synthesize clear and informative summaries. "
+                    "When multiple searches would help cover a topic, make multiple tool calls. "
+                    "Always cite sources with their URLs."
+                ),
+                "cache_control": {"type": "ephemeral"}
+            }
+        ]
         # Tool schema - Claude sa come cercare news
         self.tools = [
             {
@@ -39,7 +52,8 @@ class NewsFetcher:
                         }
                     },
                     "required": ["query"]
-                }
+                },
+                "cache_control": {"type": "ephemeral"}
             }
         ]
     def _search_newsapi(self, query:str, max_results: int = 5, days_back: int =7) -> List[Dict]:
@@ -144,6 +158,7 @@ class NewsFetcher:
             response = self.client.messages.create(
                 model=model,
                 max_tokens=2048,
+                system=self.system,
                 tools=self.tools,
                 messages=messages
             )
@@ -213,6 +228,7 @@ class NewsFetcher:
             with self.client.messages.stream(
                 model=model,
                 max_tokens=2048,
+                system=self.system,
                 tools=self.tools,
                 messages=messages
             ) as stream:
