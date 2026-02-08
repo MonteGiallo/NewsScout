@@ -12,8 +12,11 @@ def test_with_mock():
     fetcher = NewsFetcher(use_mock=True)
     result = fetcher.fetch_news("Find AI news")
     
+    assert "articles" in result
+    assert isinstance(result["articles"], list)
     print(f"Summary: {result['summary'][:100]}...")
     print(f"Tool calls: {result['tool_calls_made']}")
+    print(f"Articles: {len(result['articles'])}")
     print("✓ Mock test passed\n")
 
 def test_with_real_api():

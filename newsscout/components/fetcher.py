@@ -13,7 +13,7 @@ class NewsFetcher:
         self.client = anthropic.Anthropic(
             api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
         )
-        self.newsapi_key = newsapi_key or os.environ.get ("NEWSAPI_KEY")
+        self.newsapi_key = newsapi_key or os.environ.get("NEWS_API_KEY")
         self.use_mock = use_mock # Flag per test - tieni il mock disponibile
         # System prompt - cached per risparmiare token nelle iterazioni dell'agentic loop
         self.system = [
@@ -145,6 +145,7 @@ class NewsFetcher:
         Returns:
             {
                 "summary": "Claude's synthesis of the news",
+                "articles": [{"title": ..., "source": ..., "published": ..., "description": ...}],
                 "tool_calls_made": 1,
                 "articles_found": 5
             }
@@ -152,6 +153,7 @@ class NewsFetcher:
         messages = [{"role": "user", "content": user_query}]
         tool_calls_count = 0
         total_articles = 0
+        all_articles = []
         
         # Loop agentico - Claude può fare multiple tool calls
         for iteration in range(5):
@@ -173,6 +175,7 @@ class NewsFetcher:
                 
                 return {
                     "summary": text_content,
+                    "articles": all_articles,
                     "tool_calls_made": tool_calls_count,
                     "articles_found": total_articles
                 }
@@ -189,10 +192,12 @@ class NewsFetcher:
                         tool_calls_count += 1
                         result = self._execute_tool(block.name, block.input)
                         
-                        # Count articles 
+                        # Count and collect articles
                         try:
                              articles=json.loads(result)
-                             total_articles += len(articles) if isinstance(articles, list) else 0
+                             if isinstance(articles, list):
+                                 total_articles += len(articles)
+                                 all_articles.extend(articles)
                         except:
                              pass
                         
@@ -214,6 +219,7 @@ class NewsFetcher:
         # Se arriviamo qui, abbiamo esaurito le iterazioni
         return {
             "summary": "Max iterations reached",
+            "articles": all_articles,
             "tool_calls_made": tool_calls_count,
             "articles_found": total_articles
         }
