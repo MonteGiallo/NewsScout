@@ -1,19 +1,18 @@
-"""News Fetcher - Uses Claude's tool use to search and analyze news"""
-import requests
-from datetime import datetime, timedelta
+# Refactored from old fetcher.py
 import anthropic
 import os
-from typing import List, Dict
+from typing import Dict
 import json
 
-class NewsFetcher:
+from tools.search_news import search_news_api
+
+class NewsAgent:
     """Fetches and filters news using Claude's tool use capability"""
     
-    def __init__(self, api_key: str = None, newsapi_key: str = None, use_mock: bool= False):
+    def __init__(self, api_key: str = None, use_mock: bool= False):
         self.client = anthropic.Anthropic(
             api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
         )
-        self.newsapi_key = newsapi_key or os.environ.get("NEWS_API_KEY")
         self.use_mock = use_mock # Flag per test - tieni il mock disponibile
         # System prompt - cached per risparmiare token nelle iterazioni dell'agentic loop
         self.system = [
@@ -56,59 +55,7 @@ class NewsFetcher:
                 "cache_control": {"type": "ephemeral"}
             }
         ]
-    def _search_newsapi(self, query:str, max_results: int = 5, days_back: int =7) -> List[Dict]:
-        """Call NewsAPI - ritorna lista di articoli o lista vuota se fallisce """
-        # Calcola date range
-        to_date = datetime.now()
-        from_date = to_date - timedelta(days=days_back)
-
-        params = {
-            "q":query,
-            "apiKey": self.newsapi_key,
-            "language": "en",
-            "sortBy": "publishedAt",
-            "from": from_date.strftime("%Y-%m-%d"),
-            "to": to_date.strftime("%Y-%m-%d"),
-            "pageSize": min(max_results,100)
-        }
-        
-        try:
-            response = requests.get(
-                "https://newsapi.org/v2/everything",
-                params=params,
-                timeout= 10
-            )
-
-            #NewsAPI restituisce 200 anche per errori -check status in json
-            data = response.json()
-
-            if data.get("status") != "ok":
-                        error_code = data.get("code", "unknown")
-                        error_msg = data.get("message", "Unknown error")
-                        print(f"[NewsAPI Error] {error_code}:{error_msg}")
-                        return[]
-            #Estrai e formatta articoli
-            articles = []
-            for article in data.get("articles", [])[:max_results]:
-                 articles.append({
-                      "title": article.get("title", "No title"),
-                      "source": article.get("url",""),
-                      "published": article.get("publishedAt", ""),
-                      "description": article.get("description", "")[:200]
-                 })
-            return articles
-        
-        except requests.Timeout:
-            print("[NewsAPI Error] Request timeout after 10s")
-            return []
-        except requests.RequestException as e:
-            print(f"[NewsAPI Error] Network error: {e}")
-            return []
-        except json.JSONDecodeError:
-            print("[NewsAPI Error] Invalid JSON response")
-            return []
-
-
+    
     def _execute_tool(self, tool_name: str, tool_input: Dict) -> str:
         """Execute a tool call - override questo in test per mock"""
         if tool_name == "search_news_api":
@@ -126,7 +73,7 @@ class NewsFetcher:
                 return json.dumps(results)
             
             # real API mode
-            results = self._search_newsapi(
+            results = search_news_api(
                 query=tool_input['query'],
                 max_results=tool_input.get('max_results',5),
                 days_back=tool_input.get('days_back',7)

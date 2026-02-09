@@ -12,30 +12,23 @@ NewsScout is an AI-powered news aggregator that uses Claude's tool-use capabilit
 # Install dependencies
 uv sync
 
-# Run the interactive CLI
-uv run scripts/newsscout_cli.py
+# Run the unified CLI
+uv run main.py -- "your query here"
 
 # Run tests
 pytest
-
-# Run a single test file or test
-pytest tests/test_fetcher.py
-pytest tests/test_caching.py::TestCacheControl::test_system_prompt_has_cache_control
-
-# Run phase-4 pipeline demo (mock mode, zero API calls)
-uv run scripts/test_phase4_pipeline.py
 ```
 
 ## Architecture
 
-### Two-stage pipeline: Fetch → Analyze
+The project follows a Domain-Driven Design:
 
-The system has two independent components that can be composed into a pipeline:
-
-1. **NewsFetcher** (`newsscout/components/fetcher.py`) — Agentic loop that uses Claude + tool-use to search NewsAPI and synthesize results. Returns a dict with `summary`, `articles`, `tool_calls_made`, `articles_found`.
-2. **ArticleAnalyzer** (`newsscout/components/analyzer.py`) — Takes a single article dict and asks Claude to produce structured analysis. Returns an `ArticleAnalysis` Pydantic model (summary, sentiment, topics). No tool-use — single Claude call.
-
-The pipeline script (`scripts/test_phase4_pipeline.py`) demonstrates the composition: fetch articles first, then analyze each one individually.
+-   `agent/`: Contains the core `NewsAgent` class, its agentic loop, and Pydantic models.
+-   `tools/`: Holds atomic, external-facing functions like `search_news.py`. The agent calls these.
+-   `skills/`: Implements high-level workflows, like `analyze_article.py`.
+-   `interfaces/`: Holds adapters for different communication channels (CLI, Telegram, etc.).
+-   `config/`: Manages application settings and environment variables.
+-   `main.py`: The single entry point that directs user input to the correct interface and agent function.
 
 ### Agentic loop pattern (NewsFetcher)
 
@@ -57,6 +50,23 @@ Tests and demo scripts use mock mode. Test files use `unittest.mock.patch` to re
 
 `newsscout/models.py` defines `ArticleAnalysis` (summary, sentiment, topics) — used as the structured return type for `ArticleAnalyzer.analyze_article()`.
 
+## Testing patterns
+
+Tests avoid real API calls using two complementary strategies:
+
+1. **`use_mock=True`** — Component-level mock (hardcoded return values, no network).
+2. **`@patch.object(ClassName, "client", create=True)`** — Replaces `self.client` with a `MagicMock` to verify that the correct kwargs (system, tools, messages) are passed to the Anthropic SDK without actually calling it. The `create=True` flag is needed because `client` is set in `__init__`, not as a class attribute.
+
+To mock an `end_turn` response: build a `MagicMock` with `stop_reason="end_turn"` and a `content` list containing a text block mock with `.text` and `.type="text"`. For streaming tests, also mock the context manager (`__enter__`, `__exit__`, `__iter__`) and `get_final_message()`.
+
+See `tests/test_caching.py` and `tests/test_analyzer.py` for reference implementations.
+
+## Known issues
+
+- **CLI missing system prompt:** `stream_with_history()` in the CLI does not pass `system=fetcher.system` to `client.messages.stream()`. The fetcher's `fetch_news_stream()` does pass it correctly.
+- **Unused `stream_system` in analyzer:** `analyze_article_stream()` defines a `stream_system` variable (free-text prompt for streaming) but actually passes `self.system` (JSON prompt) to the API call.
+- **Planned refactor:** unify CLI streaming to use `fetch_news_stream()` with multi-turn history support (see `PLAN.md`).
+
 ## Entry points
 
 - `scripts/newsscout_cli.py` — Main interactive CLI with multi-turn conversation
@@ -69,3 +79,7 @@ Requires Python >=3.12. Uses `uv` as the package manager. API keys are loaded fr
 - `ANTHROPIC_API_KEY` — required
 - `NEWS_API_KEY` — required for real searches
 - `ANTHROPIC_MODEL` — optional, defaults to `claude-haiku-4-5-20251001`
+
+## Code style
+
+Inline comments are written in Italian. Variable names and docstrings use English.

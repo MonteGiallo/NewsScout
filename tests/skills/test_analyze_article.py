@@ -1,7 +1,7 @@
 """Tests for ArticleAnalyzer - mock tests written before implementation."""
 from unittest.mock import patch, MagicMock
-from newsscout.components.analyzer import ArticleAnalyzer
-from newsscout.models import ArticleAnalysis
+from skills.analyze_article import ArticleAnalyzer
+from agent.models import ArticleAnalysis
 
 
 SAMPLE_ARTICLE = {

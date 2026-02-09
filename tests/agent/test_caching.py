@@ -1,6 +1,6 @@
 """Tests for prompt caching configuration on system prompt and tools."""
 from unittest.mock import patch, MagicMock
-from newsscout.components.fetcher import NewsFetcher
+from agent.agent import NewsAgent
 
 
 def _make_end_turn_response():
@@ -19,7 +19,7 @@ class TestCacheControl:
     """Verify cache_control is set on system prompt and tool definition."""
 
     def setup_method(self):
-        self.fetcher = NewsFetcher(api_key="fake-key", use_mock=True)
+        self.fetcher = NewsAgent(api_key="fake-key", use_mock=True)
 
     def test_system_prompt_has_cache_control(self):
         assert len(self.fetcher.system) == 1
@@ -36,9 +36,9 @@ class TestAPICallsReceiveSystem:
     """Verify both fetch_news and fetch_news_stream pass system to the API."""
 
     def setup_method(self):
-        self.fetcher = NewsFetcher(api_key="fake-key", use_mock=True)
+        self.fetcher = NewsAgent(api_key="fake-key", use_mock=True)
 
-    @patch.object(NewsFetcher, "client", create=True)
+    @patch.object(NewsAgent, "client", create=True)
     def test_fetch_news_passes_system(self, mock_client):
         mock_client.messages.create.return_value = _make_end_turn_response()
         self.fetcher.client = mock_client
@@ -49,7 +49,7 @@ class TestAPICallsReceiveSystem:
         assert "system" in call_kwargs
         assert call_kwargs["system"] is self.fetcher.system
 
-    @patch.object(NewsFetcher, "client", create=True)
+    @patch.object(NewsAgent, "client", create=True)
     def test_fetch_news_stream_passes_system(self, mock_client):
         # Build a mock stream context manager (__enter__ returns self, like the SDK)
         mock_stream = MagicMock()

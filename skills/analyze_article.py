@@ -1,10 +1,10 @@
-"""Article Analyzer - Uses Claude to analyze individual news articles"""
+"Article Analyzer - Uses Claude to analyze individual news articles"
 import anthropic
 import os
 import json
 from typing import Dict
 
-from newsscout.models import ArticleAnalysis
+from agent.models import ArticleAnalysis
 
 
 class ArticleAnalyzer:

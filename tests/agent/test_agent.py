@@ -1,4 +1,4 @@
-from newsscout.components.fetcher import NewsFetcher
+from agent.agent import NewsAgent
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -9,7 +9,7 @@ def test_with_mock():
     print("TEST 1: Mock mode (no API calls)")
     print("="*60)
     
-    fetcher = NewsFetcher(use_mock=True)
+    fetcher = NewsAgent(use_mock=True)
     result = fetcher.fetch_news("Find AI news")
     
     assert "articles" in result
@@ -25,7 +25,7 @@ def test_with_real_api():
     print("TEST 2: Real NewsAPI")
     print("="*60)
     
-    fetcher = NewsFetcher(use_mock=False)  # ← API vera
+    fetcher = NewsAgent(use_mock=False)  # ← API vera
     result = fetcher.fetch_news("Recent developments in quantum computing")
     
     print(f"\nSummary:\n{result['summary']}\n")
