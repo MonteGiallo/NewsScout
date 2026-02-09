@@ -6,6 +6,10 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=0.77.0",
+    "livekit-agents>=1.4.1",
+    "livekit-plugins-anthropic>=0.1",
+    "livekit-plugins-deepgram>=0.1",
+    "livekit-plugins-silero>=0.1",
     "pydantic>=2.0",
     "python-dotenv>=1.2.1",
     "requests>=2.32.5",
