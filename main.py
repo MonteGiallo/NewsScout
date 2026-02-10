@@ -25,27 +25,19 @@ def search(query: str):
         print(f"- {article['title']} ({article['source']})")
 
 
-@app.command()
-def voice():
+@app.command(context_settings={"allow_extra_args": True, "ignore_unknown_options": True})
+def voice(ctx: typer.Context):
     """Launch LiveKit voice agent."""
-    # Import pesanti di LiveKit solo quando serve (lazy import)
     from livekit.agents import cli as livekit_cli
     from interfaces.voice.worker import server as voice_server
 
-    # LiveKit cli.run_app() legge sys.argv internamente per i suoi
-    # sottocomandi (start, dev, console). Typer ha già consumato "voice"
-    # per il routing, ma sys.argv lo contiene ancora. Lo rimuoviamo
-    # così LiveKit vede solo i suoi argomenti.
-    sys.argv = [sys.argv[0]] + sys.argv[2:]
-
+    # Ricostruisci sys.argv con gli argomenti extra (dev, start, etc.)
+    sys.argv = [sys.argv[0]] + ctx.args
+    
     try:
         livekit_cli.run_app(voice_server)
-    except SystemExit:
-        #LiveKit usa sys.exit(), catchiamo e re-rais
-        raise
     finally:
-        #Prevent ulteriori parsing da Typer
-        sys.exit(0)
+        raise typer.Exit()
 
 
 if __name__ == "__main__":
