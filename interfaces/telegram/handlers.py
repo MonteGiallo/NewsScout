@@ -191,7 +191,18 @@ async def analyze_query(user_query: str, chat_id: int, bot: Bot) -> None:
 
         # Fase 3: invio del report nella chat
         # parse_mode="Markdown" per formattare headers, bold, liste
-        await bot.send_message(chat_id, report, parse_mode="Markdown")
+        # Split report if too long (Telegram limit: 4096 chars)
+        MAX_LENGTH = 4000  # Safety margin
+        if len(report) <= MAX_LENGTH:
+            await bot.send_message(chat_id, report, parse_mode="Markdown")
+        else:
+            # Split into chunks
+            chunks = [report[i:i+MAX_LENGTH] for i in range(0, len(report), MAX_LENGTH)]
+            for i, chunk in enumerate(chunks):
+                header = f"📄 Part {i+1}/{len(chunks)}\n\n" if len(chunks) > 1 else ""
+                await bot.send_message(chat_id, header + chunk, parse_mode="Markdown")
+
+
 
     except Exception as e:
         logger.error("[SlowLane] Analysis error: %s", e, exc_info=True)
