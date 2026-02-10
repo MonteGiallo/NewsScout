@@ -1,0 +1,139 @@
+"""Message processing per il Telegram Fast Lane.
+
+Implementa l'agentic loop: utente → Claude Haiku → (eventuale tool call) → risposta.
+Pattern identico a agent/agent.py, ma con AsyncAnthropic (nativo async per aiogram)
+e system prompt ottimizzato per risposte brevi da chat.
+
+Il loop gestisce più iterazioni perché Claude potrebbe:
+1. Chiamare un tool, ricevere risultati, e poi rispondere (2 iterazioni)
+2. Chiamare un tool, decidere di cercarne un altro, poi rispondere (3 iterazioni)
+3. Rispondere subito senza tool (1 iterazione)
+"""
+
+import os
+import logging
+from typing import Any
+
+from anthropic import AsyncAnthropic
+from dotenv import load_dotenv
+
+from agent.tools_registry import TOOLS, execute_tool
+
+load_dotenv()
+
+logger = logging.getLogger(__name__)
+
+# Stessa logica di interfaces/telegram/config.py: leggiamo direttamente
+# da os.environ per mantenere il modulo testabile (vedi commento in config.py)
+_api_key: str = os.environ.get("ANTHROPIC_API_KEY", "")
+
+# Client Anthropic async — singleton a livello di modulo.
+# AsyncAnthropic è thread-safe e gestisce un pool di connessioni HTTP interno.
+client: AsyncAnthropic = AsyncAnthropic(api_key=_api_key)
+
+# Haiku: modello veloce per il Fast Lane (<500ms target)
+MODEL: str = "claude-haiku-4-5-20251001"
+
+# Safety net: max iterazioni dell'agentic loop.
+# In pratica ne servono 2 (query → tool → risposta), ma 5 copre
+# casi edge dove Claude fa più ricerche in sequenza.
+MAX_ITERATIONS: int = 5
+
+# System prompt per il Fast Lane — dice a Claude COME comportarsi:
+# - Risposte brevi (è una chat, non un report)
+# - Usa il tool solo per news recenti (non per domande generali)
+# - Cita le fonti (URL) quando usa risultati di ricerca
+SYSTEM_PROMPT: str = (
+    "You are NewsScout, a concise news assistant on Telegram. "
+    "Rules:\n"
+    "1. Keep responses short and conversational (max 3-4 sentences).\n"
+    "2. Use search_news ONLY for recent news or events after January 2025. "
+    "For general knowledge questions, use your own knowledge.\n"
+    "3. When citing news, include the source URL.\n"
+    "4. If search returns no results, say so honestly.\n"
+    "5. Respond in the same language as the user's query."
+)
+
+
+async def process_message(user_query: str) -> str:
+    """Processa un messaggio utente attraverso l'agentic loop di Claude.
+
+    Flusso:
+    1. Manda la query a Claude Haiku con i tool disponibili
+    2. Se Claude risponde con testo → restituisci (end_turn)
+    3. Se Claude chiede un tool → eseguilo, manda il risultato, ripeti
+    4. Dopo MAX_ITERATIONS → forza uscita con messaggio di fallback
+
+    Args:
+        user_query: Il messaggio di testo dell'utente
+
+    Returns:
+        La risposta testuale di Claude (o messaggio di errore user-friendly)
+    """
+    # La "messages" list è la conversation history per questa singola richiesta.
+    # Ad ogni iterazione del loop aggiungiamo: risposta di Claude + risultati tool.
+    messages: list[dict[str, Any]] = [{"role": "user", "content": user_query}]
+
+    try:
+        for iteration in range(MAX_ITERATIONS):
+            logger.info(
+                "[FastLane] Iteration %d/%d for query: %s",
+                iteration + 1, MAX_ITERATIONS, user_query[:80],
+            )
+
+            response = await client.messages.create(
+                model=MODEL,
+                max_tokens=1024,
+                system=SYSTEM_PROMPT,
+                tools=TOOLS,
+                messages=messages,
+            )
+
+            # --- Caso 1: Claude ha finito (risposta testuale finale) ---
+            if response.stop_reason == "end_turn":
+                # Cerca il primo blocco di testo nella risposta
+                text = next(
+                    (block.text for block in response.content if hasattr(block, "text")),
+                    "No response generated.",
+                )
+                logger.info("[FastLane] Completed in %d iteration(s)", iteration + 1)
+                return text
+
+            # --- Caso 2: Claude vuole chiamare uno o più tool ---
+            if response.stop_reason == "tool_use":
+                # Aggiungi la risposta di Claude alla history
+                # (contiene sia eventuali blocchi di testo che i blocchi tool_use)
+                messages.append({"role": "assistant", "content": response.content})
+
+                # Processa TUTTI i tool_use blocks (Claude può chiederne più di uno)
+                tool_results: list[dict[str, Any]] = []
+                for block in response.content:
+                    if block.type == "tool_use":
+                        logger.info(
+                            "[FastLane] Tool call: %s(%s)",
+                            block.name, block.input,
+                        )
+                        result = await execute_tool(block.name, block.input)
+                        tool_results.append({
+                            "type": "tool_result",
+                            "tool_use_id": block.id,
+                            "content": result,
+                        })
+
+                # I risultati vanno in un messaggio "user" (formato SDK Anthropic)
+                messages.append({"role": "user", "content": tool_results})
+                continue
+
+            # --- Caso 3: stop_reason inatteso → esci dal loop ---
+            logger.warning(
+                "[FastLane] Unexpected stop_reason: %s", response.stop_reason
+            )
+            break
+
+        # Se arriviamo qui, abbiamo esaurito MAX_ITERATIONS
+        logger.warning("[FastLane] Max iterations reached for query: %s", user_query[:80])
+        return "I took too many steps processing your request. Please try a simpler query."
+
+    except Exception as e:
+        logger.error("[FastLane] Error processing message: %s", e, exc_info=True)
+        return "Sorry, something went wrong. Please try again later."

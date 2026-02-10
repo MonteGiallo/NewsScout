@@ -2,6 +2,10 @@
 
 Configura il Dispatcher aiogram con gli handler dei comandi
 e avvia il polling per ricevere messaggi da Telegram.
+
+Handler registrati (in ordine di priorità aiogram):
+1. /start → messaggio di benvenuto
+2. Qualsiasi testo → Fast Lane (Claude Haiku + Tavily)
 """
 
 import asyncio
@@ -11,6 +15,7 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
 
 from interfaces.telegram.config import TELEGRAM_BOT_TOKEN
+from interfaces.telegram.handlers import process_message
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -31,6 +36,30 @@ async def cmd_start(message: types.Message) -> None:
     await message.answer(
         "NewsScout ready. Send a query or /help for commands."
     )
+
+
+@dp.message()
+async def handle_message(message: types.Message) -> None:
+    """Handler catch-all per messaggi di testo.
+
+    Tutto ciò che non è un comando (es. /start) finisce qui.
+    Passa il testo al Fast Lane (Claude Haiku) e restituisce la risposta.
+
+    Il filtro message.text esclude messaggi non testuali (foto, sticker, etc.)
+    che non sappiamo ancora gestire — restituiamo un messaggio informativo.
+    """
+    if not message.text:
+        await message.answer("I can only process text messages for now.")
+        return
+
+    logger.info("Processing query from user %s: %s", message.from_user.id, message.text[:80])
+
+    # Typing indicator: mostra "NewsScout sta scrivendo..." nella chat
+    # mentre Claude elabora. Dura ~5 secondi o fino al prossimo messaggio.
+    await message.answer_chat_action("typing")
+
+    response = await process_message(message.text)
+    await message.answer(response)
 
 
 async def main() -> None:
