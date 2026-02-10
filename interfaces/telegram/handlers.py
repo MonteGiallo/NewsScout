@@ -1,22 +1,26 @@
-"""Message processing per il Telegram Fast Lane.
+"""Message processing per il Telegram bot.
 
-Implementa l'agentic loop: utente → Claude Haiku → (eventuale tool call) → risposta.
-Pattern identico a agent/agent.py, ma con AsyncAnthropic (nativo async per aiogram)
-e system prompt ottimizzato per risposte brevi da chat.
+Due lane di elaborazione:
 
-Il loop gestisce più iterazioni perché Claude potrebbe:
-1. Chiamare un tool, ricevere risultati, e poi rispondere (2 iterazioni)
-2. Chiamare un tool, decidere di cercarne un altro, poi rispondere (3 iterazioni)
-3. Rispondere subito senza tool (1 iterazione)
+Fast Lane (process_message):
+    Haiku + agentic loop per risposte rapide (<2s).
+    Claude decide autonomamente se chiamare tool.
+
+Slow Lane (analyze_query):
+    Sonnet + single shot per report strutturati (10-15s).
+    Noi cerchiamo i dati con Tavily, poi li passiamo a Sonnet come contesto.
+    Gira in background (asyncio.create_task) per non bloccare il bot.
 """
 
 import os
 import logging
 from typing import Any
 
+from aiogram import Bot
 from anthropic import AsyncAnthropic
 from dotenv import load_dotenv
 
+from agent.prompts import ANALYSIS_SYSTEM_PROMPT
 from agent.tools_registry import TOOLS, execute_tool
 
 load_dotenv()
@@ -33,6 +37,9 @@ client: AsyncAnthropic = AsyncAnthropic(api_key=_api_key)
 
 # Haiku: modello veloce per il Fast Lane (<500ms target)
 MODEL: str = "claude-haiku-4-5-20251001"
+
+# Sonnet: modello potente per la Slow Lane (report strutturati, 10-15s)
+ANALYSIS_MODEL: str = "claude-sonnet-4-5-20250929"
 
 # Safety net: max iterazioni dell'agentic loop.
 # In pratica ne servono 2 (query → tool → risposta), ma 5 copre
@@ -137,3 +144,58 @@ async def process_message(user_query: str) -> str:
     except Exception as e:
         logger.error("[FastLane] Error processing message: %s", e, exc_info=True)
         return "Sorry, something went wrong. Please try again later."
+
+
+async def analyze_query(user_query: str, chat_id: int, bot: Bot) -> None:
+    """Slow Lane: analisi approfondita con Sonnet.
+
+    A differenza del Fast Lane, qui NON c'è un agentic loop.
+    Il flusso è "single shot":
+    1. Noi chiamiamo Tavily per ottenere notizie fresche
+    2. Passiamo tutto (query + notizie) a Sonnet come contesto
+    3. Sonnet genera il report strutturato in una singola risposta
+    4. Mandiamo il report nella chat Telegram
+
+    Perché single shot e non agentic loop?
+    Perché vogliamo controllare noi cosa Sonnet riceve (dati già cercati),
+    non fargli decidere se cercare o meno. Questo è più prevedibile
+    e rende il report più consistente.
+
+    Args:
+        user_query: Il topic da analizzare (es. "AI regulation")
+        chat_id: ID della chat Telegram dove mandare il report
+        bot: Istanza del Bot aiogram per inviare messaggi
+    """
+    try:
+        # Fase 1: raccogliamo dati freschi da Tavily
+        # max_results=10 per dare più contesto a Sonnet (vs 5 del Fast Lane)
+        logger.info("[SlowLane] Starting analysis for: %s", user_query)
+        search_result = await execute_tool(
+            "search_news", {"query": user_query, "max_results": 10}
+        )
+
+        # search_result è una stringa JSON (execute_tool fa json.dumps).
+        # La passiamo direttamente a Sonnet come contesto testuale.
+        context = f"Analyze this topic: {user_query}\n\nRecent news data:\n{search_result}"
+
+        # Fase 2: singola chiamata a Sonnet per generare il report
+        response = await client.messages.create(
+            model=ANALYSIS_MODEL,
+            max_tokens=2000,
+            system=ANALYSIS_SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": context}],
+        )
+
+        report = response.content[0].text
+        logger.info("[SlowLane] Analysis complete for: %s", user_query)
+
+        # Fase 3: invio del report nella chat
+        # parse_mode="Markdown" per formattare headers, bold, liste
+        await bot.send_message(chat_id, report, parse_mode="Markdown")
+
+    except Exception as e:
+        logger.error("[SlowLane] Analysis error: %s", e, exc_info=True)
+        await bot.send_message(
+            chat_id,
+            f"Sorry, the analysis for '{user_query}' failed. Please try again later.",
+        )
