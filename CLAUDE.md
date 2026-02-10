@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-NewsScout is an AI-powered news aggregator that uses Claude's tool-use capability to search and summarize news via NewsAPI.org. It implements an agentic loop where Claude autonomously decides when to call tools, processes results, and synthesizes conversational responses. Currently supports CLI and LiveKit voice interfaces. Telegram bot is planned but not yet implemented.
+NewsScout is an AI-powered news aggregator that uses Claude's tool-use capability to search and summarize news via NewsAPI.org. It implements an agentic loop where Claude autonomously decides when to call tools, processes results, and synthesizes conversational responses. Currently supports CLI and LiveKit voice interfaces.
 
 ## Working Directory Constraints
 
@@ -22,14 +22,14 @@ uv run main.py search "your query here"
 # Run LiveKit voice agent (local dev)
 uv run main.py voice dev
 
-# Run all tests
-pytest
+# Run tests excluding real API calls (preferred)
+pytest -k "not real_api"
 
 # Run a single test file
 pytest tests/agent/test_agent.py
 
 # Run a specific test
-pytest tests/agent/test_agent.py::TestClassName::test_method_name
+pytest tests/agent/test_agent.py::test_with_mock
 
 # Run demo scripts
 uv run examples/pipeline_demo.py
@@ -37,6 +37,8 @@ uv run examples/pipeline_demo.py
 # Add a new dependency
 uv add package-name
 ```
+
+**Warning**: `pytest` without `-k "not real_api"` runs `test_with_real_api` which consumes Anthropic + NewsAPI quota.
 
 ## Architecture (Domain-Driven Design)
 
@@ -52,16 +54,18 @@ main.py    → Single unified CLI entry point (Typer, two subcommands: search + 
 
 ### Agentic loop (agent/agent.py)
 
-`NewsAgent` sends messages to Claude with a `search_news_api` tool definition, then loops (max 5 iterations) processing tool-use responses until Claude emits `end_turn`. Two variants: `fetch_news()` (buffered) and `fetch_news_stream()` (yields text chunks via generator). System prompt and tool definitions use `cache_control: {"type": "ephemeral"}` for prompt caching.
+`NewsAgent` sends messages to Claude with a `search_news_api` tool definition, then loops (max 5 iterations) processing tool-use responses until Claude emits `end_turn`. Two variants: `fetch_news()` (buffered) and `fetch_news_stream()` (yields text chunks via generator). System prompt and tool definitions use `cache_control: {"type": "ephemeral"}` for prompt caching. Default model: `claude-haiku-4-5-20251001`.
 
 ### Tools vs Skills
 
 - **Tools** (`tools/`): Atomic, single-responsibility functions that interact with external APIs. The agent calls these directly via tool-use.
-- **Skills** (`skills/`): Higher-level workflows that orchestrate tools and Claude calls. Example: `ArticleAnalyzer` takes an article and returns a structured `ArticleAnalysis` (Pydantic model with summary, sentiment, topics).
+- **Skills** (`skills/`): Higher-level workflows that orchestrate tools and Claude calls. Example: `ArticleAnalyzer` takes an article and returns a structured `ArticleAnalysis` (Pydantic model with summary, sentiment, topics). Default model: `claude-haiku-4-5-20251001`.
 
 ### Voice interface (interfaces/voice/)
 
-LiveKit-based real-time voice agent (WIP on `feat/livekit-voice-interface` branch). `worker.py` is the entrypoint using LiveKit Agents SDK. Audio pipeline: Deepgram Nova-3 (STT) → Claude Sonnet (LLM) → Deepgram Aura (TTS), with Silero VAD. The `voice` Typer command passes extra args (e.g., `dev`, `start`) through to `livekit_cli.run_app()`.
+LiveKit-based real-time voice agent using a **dual-agent pattern**: the LiveKit `Agent` handles the voice session (STT/LLM/TTS), while `NewsAgent` serves as the backend "brain" for news search via a `@function_tool`. The voice `@function_tool` wraps the synchronous `NewsAgent.fetch_news()` with `asyncio.to_thread()` to bridge sync→async.
+
+Audio pipeline configured in `plugins.py`: Deepgram Nova-2 (STT, English) → Claude Sonnet 4.5 (LLM) → Deepgram Aura Asteria (TTS, English), with Silero VAD. The `voice` Typer command passes extra args (e.g., `dev`, `start`) through to `livekit_cli.run_app()`.
 
 ### Mock mode
 
@@ -78,22 +82,25 @@ Tests avoid real API calls using two strategies:
 
 To mock an `end_turn` response: build a `MagicMock` with `stop_reason="end_turn"` and a `content` list containing a text block mock with `.text` and `.type="text"`.
 
-**Warning**: `test_agent.py::test_with_real_api` makes real API calls (Anthropic + NewsAPI). Running `pytest` without `-k "not real_api"` will consume API quota.
+Voice test fixtures live in `tests/conftest.py`: `mock_job_context` (simulates LiveKit JobContext) and `mock_plugins` (patches all plugin factories — STT, TTS, VAD, LLM — to avoid real API calls). Voice tests use `pytest-asyncio`.
 
 ## Development Protocol
 
-1. **Plan first**: Before implementing complex features, check for a plan in `plans/`. Plans are organized as numbered directories (e.g., `01-livekit-integration/`) with an `00_OVERVIEW.md` and sequential step files. A template exists in `plans/_templates/STEP_TEMPLATE.md`.
+1. **Plan first**: Before implementing complex features, check for a plan in `plans/`. Plans are organized as numbered directories with an overview file and sequential step files. Current WIP: `plans/Telegram-Intelligence/` (Telegram bot with dual Fast/Slow lane architecture).
 2. **Strict adherence**: Execute only what is in the active plan file.
 3. **Package management**: Always use `uv add/run/sync`. Never use `pip` directly.
+4. **No linter/formatter configured**: The project does not use ruff, black, or any formatter. Do not assume one exists.
 
 ## Environment
 
 Requires Python >=3.12. API keys loaded from `.env` (see `.env.example`):
 - `ANTHROPIC_API_KEY` — required
 - `NEWS_API_KEY` — required for real searches
-- `ANTHROPIC_MODEL` — defined in `config/settings.py` but not currently used by agent code; models are hardcoded in `agent.py` and `analyze_article.py` as `claude-haiku-4-5-20251001`
 - `DEEPGRAM_API_KEY` — required for voice interface
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` — required for voice interface
+- `TELEGRAM_BOT_TOKEN` — for upcoming Telegram interface
+- `ANTHROPIC_MODEL` — default in `config/settings.py` is `claude-3-5-sonnet-20240620`, but **not used by agent code**; models are hardcoded per-component (`claude-haiku-4-5-20251001` for agent/skills, `claude-sonnet-4-5-20250929` for voice LLM)
+- `VOICE_LANGUAGE` — default `it`, but voice plugins currently hardcode English
 
 ## Code Style
 
