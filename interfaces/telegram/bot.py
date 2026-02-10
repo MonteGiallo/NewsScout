@@ -56,7 +56,7 @@ async def handle_message(message: types.Message) -> None:
 
     # Typing indicator: mostra "NewsScout sta scrivendo..." nella chat
     # mentre Claude elabora. Dura ~5 secondi o fino al prossimo messaggio.
-    await message.answer_chat_action("typing")
+    await message.bot.send_chat_action(chat_id=message.chat.id, action="typing")
 
     response = await process_message(message.text)
     await message.answer(response)
