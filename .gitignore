@@ -40,7 +40,11 @@ Thumbs.db
 
 # uv lock file - opzionale, alcuni lo committano, altri no
 # Commentato per ora - deciderai dopo
-# uv.lock.claude/settings.local.json
+# uv.lock
+
+# SQLite database - contiene dati utenti locali
+memory/newsscout.db
+memory/*.db.claude/settings.local.json
 
 # Local documentation
 GUIDE.md

@@ -7,20 +7,27 @@ Verifica che:
 """
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from interfaces.telegram.bot import cmd_start, bot, dp
 
 
 @pytest.mark.asyncio
 async def test_cmd_start_sends_welcome():
-    """Verifica che /start risponda con il messaggio di benvenuto."""
+    """Verifica che /start risponda con il messaggio di benvenuto.
+
+    Mocka add_user perché questo è uno unit test dell'handler,
+    non un integration test del sistema di persistenza.
+    """
     # MagicMock per il Message, con answer come AsyncMock esplicito
     # (answer è una coroutine in aiogram, quindi deve essere "awaitable")
     mock_message = MagicMock()
     mock_message.answer = AsyncMock()
+    mock_message.from_user.id = 123456  # Mock user ID per add_user()
 
-    await cmd_start(mock_message)
+    # Mocka la chiamata add_user invece di inizializzare il DB
+    with patch("interfaces.telegram.bot.add_user", new_callable=AsyncMock):
+        await cmd_start(mock_message)
 
     # Verifico che answer sia stato chiamato esattamente una volta
     mock_message.answer.assert_called_once()
