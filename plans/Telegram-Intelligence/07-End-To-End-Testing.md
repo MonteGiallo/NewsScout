@@ -284,4 +284,123 @@ git push origin main
 - Consider nightly runs with real APIs vs mocked PR checks
 
 ## Post-Implementation Updates
-[Agent fills after completion]
+
+### Implementation Summary
+- **Date**: 2026-02-11
+- **Files Created**:
+  - `tests/integration/__init__.py`
+  - `tests/integration/conftest.py` (3 fixtures: test_db, mock_bot, mock_tavily_search)
+  - `tests/integration/test_e2e_workflow.py` (4 tests)
+- **Dependencies**: Already installed (pytest-asyncio 1.3.0, pytest-mock 3.15.1)
+- **Test Results**: All 46 tests pass (42 baseline + 4 new integration)
+
+### Key Learnings
+
+**1. Python Import Gotcha: Static Binding of Module Variables**
+
+**Problem**: The `test_db` fixture initially patched only `memory.user_store.DB_PATH`, but `notifications.py` uses:
+```python
+from memory.user_store import DB_PATH
+```
+
+This creates a **local copy** of `DB_PATH` in the `notifications` namespace at import time. When the fixture modifies `memory.user_store.DB_PATH`, `notifications.DB_PATH` remains unchanged → tests used production DB instead of temp DB.
+
+**Solution**: Patch `DB_PATH` in **both modules**:
+```python
+import memory.user_store as store
+import interfaces.telegram.notifications as notifications
+
+test_db_path = tmp_path / "test_integration.db"
+store.DB_PATH = test_db_path
+notifications.DB_PATH = test_db_path  # Critical!
+```
+
+**Lesson**: When using `from X import Y`, the imported name is a **copy**, not a dynamic reference. For test fixtures that modify module-level variables, patch ALL modules that import the variable.
+
+**2. Async Fixtures Require pytest_asyncio Decorator**
+
+**Problem**: Initial fixture used `@pytest.fixture` for an async fixture, causing errors:
+```
+PytestRemovedIn9Warning: requested an async fixture, with no plugin or hook that handled it
+```
+
+**Solution**: Use `@pytest_asyncio.fixture` instead:
+```python
+import pytest_asyncio
+
+@pytest_asyncio.fixture  # NOT @pytest.fixture
+async def test_db(tmp_path):
+    ...
+```
+
+**Lesson**: With `pytest-asyncio` in STRICT mode (configured in pyproject.toml), async fixtures MUST use `@pytest_asyncio.fixture`.
+
+**3. Mocking Async Functions Requires AsyncMock**
+
+**Problem**: Using `mocker.patch()` without `new_callable=AsyncMock` for `search_news()` (async function) didn't work correctly.
+
+**Solution**: Explicitly use `AsyncMock`:
+```python
+from unittest.mock import AsyncMock
+
+mock_search = mocker.patch(
+    "interfaces.telegram.notifications.search_news",
+    new_callable=AsyncMock  # Critical for async functions
+)
+mock_search.return_value = {...}  # This now works correctly with await
+```
+
+**Lesson**: For async functions, always use `new_callable=AsyncMock` to ensure proper coroutine behavior.
+
+**4. Foreign Key Constraints Require User Registration**
+
+**Problem**: Initial tests called `follow_topic()` without first calling `add_user()`, which could violate foreign key constraints (though SQLite doesn't enforce them by default).
+
+**Solution**: Always register users before following topics:
+```python
+await add_user(user_id)  # Register user first
+await follow_topic(user_id, "Python")  # Then follow topic
+```
+
+**Lesson**: Respect data model integrity even when constraints aren't enforced. Tests should follow the same flow as production code (where `/start` registers users before `/follow`).
+
+### Test Coverage Achieved
+
+**Integration Tests (4 tests)**:
+1. `test_follow_notify_deduplicate_cycle`: Full workflow with deduplication ✅
+2. `test_multiple_users_different_topics`: Multi-user notification targeting ✅
+3. `test_unfollow_stops_notifications`: Unfollow removes from notification loop ✅
+4. `test_memory_persists_across_restarts`: Database persistence verification ✅
+
+**Total Test Count**: 46 passing (42 unit + 4 integration)
+
+### Coverage Gaps (Acceptable for Step 07)
+
+As noted in the original plan, these remain acceptable gaps:
+- Real Tavily API integration (would require API key in CI)
+- Real Telegram API (would require bot token in CI)
+- Error handling edge cases (DB corruption, network failures)
+- Load testing (100+ users, 1000+ topics)
+- Rate limit handling
+- Concurrent notification sends
+
+These can be addressed in future steps if/when needed for production deployment.
+
+### Recommendations for Future Work
+
+1. **CI/CD Integration**: Add GitHub Actions workflow to run tests on PRs (template provided in step plan but not implemented)
+2. **Coverage Reporting**: Consider adding `--cov` to CI pipeline to track coverage percentage
+3. **Real API Testing**: Add optional "smoke tests" that use real Tavily/Telegram APIs (marked with `@pytest.mark.real_api` and skipped by default)
+4. **Performance Benchmarks**: Add timing assertions to ensure notification checks complete within acceptable time (e.g., <5s for 100 users)
+
+### Step Completion Checklist
+
+- ✅ Pre-verification passed (steps 05-06 committed, 42 tests passing)
+- ✅ Integration test directory created
+- ✅ Shared fixtures implemented (test_db, mock_bot, mock_tavily_search)
+- ✅ 4 E2E tests implemented and passing
+- ✅ Full test suite passes (46 tests, no regressions)
+- ✅ Post-implementation learnings documented
+- ⏳ Clean state commit (next step)
+
+**Status**: Step 07 implementation complete. Ready for commit and merge to main.
