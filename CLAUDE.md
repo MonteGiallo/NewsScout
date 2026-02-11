@@ -50,6 +50,7 @@ agent/     → Core NewsAgent class with agentic loop and Pydantic models
 tools/     → Atomic external-facing functions (search_news_api, tavily_search)
 skills/    → High-level workflows combining tools (e.g., ArticleAnalyzer)
 interfaces/→ Channel adapters (CLI, voice via LiveKit, Telegram via aiogram)
+memory/    → SQLite persistence layer (user_store.py: users, followed topics, seen articles)
 config/    → Settings and env var management
 plans/     → Numbered implementation plans for complex features
 main.py    → Single unified CLI entry point (Typer, two subcommands: search + voice)
@@ -72,13 +73,24 @@ LiveKit-based real-time voice agent using a **dual-agent pattern**: the LiveKit 
 
 Audio pipeline configured in `plugins.py`: Deepgram Nova-2 (STT, English) → Claude Sonnet 4.5 (LLM) → Deepgram Aura Asteria (TTS, English), with Silero VAD. The `voice` Typer command passes extra args (e.g., `dev`, `start`) through to `livekit_cli.run_app()`.
 
-### Telegram interface (interfaces/telegram/) — WIP
+### Telegram interface (interfaces/telegram/)
 
-aiogram-based async bot. Current state: steps 01 (bot setup) and 02 (Tavily search tool) are complete. Next: step 03 (connect agent core with Fast/Slow lane architecture).
+aiogram-based async bot implementing a **dual-lane architecture**:
+- **Fast Lane** (Haiku): Instant responses for conversational queries using Tavily search (<500ms)
+- **Slow Lane** (Sonnet): Deep analysis via `/analyze` command using background `asyncio.create_task`
+
+**Current implementation** (steps 01-07 complete):
+1. Bot setup with aiogram 3.x and command handlers (`/start`, `/follow`, `/unfollow`, `/list`, `/analyze`)
+2. Tavily search integration for real-time news
+3. NewsAgent integration with Haiku fast lane (catch-all text handler)
+4. Sonnet slow lane with typing indicator and background analysis
+5. SQLite memory via `memory/user_store.py` (users, followed_topics, seen_news tables)
+6. Proactive notifications with APScheduler: periodic checks (30min interval) for followed topics, deduplication via seen_news
+7. End-to-end integration tests with mocked APIs
 
 **Config pattern**: `interfaces/telegram/config.py` reads `TELEGRAM_BOT_TOKEN` directly from `os.environ` instead of importing from `config/settings.py`. This is intentional — `settings.py` freezes values at import-time, making it impossible to override in tests that set `os.environ` after import. The Telegram config is self-contained and testable.
 
-The planned Fast/Slow lane architecture: Haiku for quick conversational responses (<500ms), Sonnet for deep analysis via background `asyncio.create_task`. See `plans/Telegram-Intelligence/00-general-view.md` for the full plan.
+**Message chunking**: Sonnet reports are split into 4096-char chunks (Telegram limit) using `interfaces/telegram/handlers.split_message()`.
 
 ### Mock mode
 
@@ -107,7 +119,7 @@ Voice test fixtures live in `tests/conftest.py`: `mock_job_context` (simulates L
 
 ## Development Protocol
 
-1. **Plan first**: Before implementing complex features, check for a plan in `plans/`. Plans are organized as numbered directories with an overview file and sequential step files. Current WIP: `plans/Telegram-Intelligence/` (steps 01-02 done, next: step 03).
+1. **Plan first**: Before implementing complex features, check for a plan in `plans/`. Plans are organized as numbered directories with an overview file and sequential step files. Current focus: `plans/Hardening MVP/` (config management, logging, graceful shutdown, backup strategy, health check).
 2. **Strict adherence**: Execute only what is in the active plan file.
 3. **Package management**: Always use `uv add/run/sync`. Never use `pip` directly.
 4. **No linter/formatter configured**: The project does not use ruff, black, or any formatter. Do not assume one exists.
@@ -124,7 +136,7 @@ Requires Python >=3.12. API keys loaded from `.env` (see `.env.example`):
 - `TELEGRAM_BOT_TOKEN` — required for Telegram bot (get from @BotFather)
 - `OPENAI_API_KEY` — used by livekit-plugins-openai
 - `ANTHROPIC_MODEL` — default in `config/settings.py` is `claude-3-5-sonnet-20240620`, but **not used by agent code**; models are hardcoded per-component (`claude-haiku-4-5-20251001` for agent/skills, `claude-sonnet-4-5-20250929` for voice LLM)
-- `VOICE_LANGUAGE` — default `it`, but voice plugins currently hardcode English
+- `VOICE_LANGUAGE` — default `it`; supported values: it, en, es, fr, de (configured in `.env`, used by voice plugins)
 
 ## Code Style
 
