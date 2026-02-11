@@ -24,6 +24,7 @@ from aiogram.filters import Command, CommandStart
 
 from interfaces.telegram.config import TELEGRAM_BOT_TOKEN
 from interfaces.telegram.handlers import analyze_query, process_message
+from interfaces.telegram.notifications import start_scheduler
 from memory.user_store import (
     add_user,
     follow_topic,
@@ -203,6 +204,11 @@ async def main() -> None:
     # Questo crea le tabelle se non esistono (idempotente)
     await init_db()
     logger.info("Database initialized")
+
+    # Avvia lo scheduler per le notifiche proattive
+    # AsyncIOScheduler esegue in background, non blocca il polling
+    scheduler = start_scheduler(bot)
+    logger.info("Starting bot with notification scheduler")
 
     # start_polling chiede periodicamente a Telegram se ci sono
     # nuovi messaggi — semplice e adatto allo sviluppo locale.
