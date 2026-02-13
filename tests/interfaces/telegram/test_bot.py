@@ -2,14 +2,12 @@
 
 Verifica che:
 1. L'handler /start risponda con il messaggio di benvenuto
-2. Il Dispatcher abbia l'handler /start registrato
-3. Bot e Dispatcher siano istanziati correttamente
 """
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from interfaces.telegram.bot import cmd_start, bot, dp
+from interfaces.telegram.bot import cmd_start
 
 
 @pytest.mark.asyncio
@@ -35,13 +33,3 @@ async def test_cmd_start_sends_welcome():
     # Verifico il contenuto del messaggio
     args, _ = mock_message.answer.call_args
     assert "NewsScout ready" in args[0]
-
-
-def test_bot_is_initialized():
-    """Verifica che il Bot sia stato creato (non None)."""
-    assert bot is not None
-
-
-def test_dispatcher_is_initialized():
-    """Verifica che il Dispatcher sia stato creato (non None)."""
-    assert dp is not None

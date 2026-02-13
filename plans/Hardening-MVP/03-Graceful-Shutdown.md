@@ -143,3 +143,7 @@ git commit -m "feat(hardening): add graceful shutdown handlers"
 ## Post-Implementation Updates
 
 [Agent fills after completion]
+
+- **`aiogram` Signal Handling**: `dp.start_polling()` has a built-in signal handler that is enabled by default. This conflicts with custom `asyncio` signal handlers. To implement a custom graceful shutdown, it's necessary to call `await dp.start_polling(bot, handle_signals=False)`.
+- **`asyncio` Task Cancellation**: A robust shutdown function should not only close resources but also cancel all other running asyncio tasks. This prevents tasks from being stuck in a pending state and ensures the event loop can close cleanly. `asyncio.all_tasks()` is useful for gathering all tasks to be cancelled.
+- **Test Patching**: When testing functions that rely on global objects (like the `bot` object in `interfaces/telegram/bot.py`), it's crucial to patch the object in the correct namespace. `mocker.patch("interfaces.telegram.bot.bot")` was used to correctly mock the bot and its methods, resolving a `TelegramBadRequest` error that occurred during testing.

@@ -13,39 +13,27 @@ from pathlib import Path
 
 
 @pytest_asyncio.fixture
-async def test_db(tmp_path):
+async def test_db(tmp_path, monkeypatch):
     """Database temporaneo per test di integrazione.
 
-    Sostituisce temporaneamente memory.user_store.DB_PATH con un path
-    in tmp_path, inizializza il DB pulito, poi ripristina il path originale.
-
-    IMPORTANTE: Anche notifications.py importa DB_PATH, quindi devo
-    patchare ENTRAMBI i moduli (problema del "from X import Y" in Python
-    che crea una copia locale del riferimento).
-
-    Ogni test ottiene un DB isolato → no contaminazione tra test.
+    Usa monkeypatch per sovrascrivere settings.db_path con un DB temporaneo
+    per la durata del test. Questo garantisce l'isolamento senza dover
+    patchare manualmente moduli multipli.
     """
-    import memory.user_store as store
-    import interfaces.telegram.notifications as notifications
+    from shared.config import settings
+    from memory.user_store import init_db
 
-    # Salva path originale per ripristinarlo dopo
-    original_store_path = store.DB_PATH
-    original_notifications_path = notifications.DB_PATH
-
-    # Usa DB temporaneo in tmp_path (pytest lo pulisce automaticamente)
     test_db_path = tmp_path / "test_integration.db"
-    store.DB_PATH = test_db_path
-    notifications.DB_PATH = test_db_path  # Patch anche il modulo notifications!
+    monkeypatch.setattr(settings, "db_path", test_db_path)
 
     # Inizializza schema SQLite (crea tabelle)
-    await store.init_db()
+    await init_db()
 
     # Yield: il test può ora usare il DB pulito
     yield test_db_path
 
-    # Teardown: ripristina path originale per non contaminare altri test
-    store.DB_PATH = original_store_path
-    notifications.DB_PATH = original_notifications_path
+    # monkeypatch fa il teardown automaticamente
+
 
 
 @pytest.fixture

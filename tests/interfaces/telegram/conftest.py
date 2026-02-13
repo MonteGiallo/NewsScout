@@ -9,4 +9,4 @@ directory, quindi il token sarà disponibile quando test_bot.py importa bot.py.
 import os
 
 # Token fake per i test — setdefault non sovrascrive un valore reale da .env
-os.environ.setdefault("TELEGRAM_BOT_TOKEN", "000000000:fake-test-token")
+os.environ["TELEGRAM_BOT_TOKEN"] = "000000000:fake-test-token"

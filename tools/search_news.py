@@ -5,6 +5,10 @@ from typing import List, Dict
 import json
 import os
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 def search_news_api(query:str, max_results: int = 5, days_back: int = 7) -> List[Dict]:
     """Call NewsAPI - ritorna lista di articoli o lista vuota se fallisce """
     newsapi_key = os.environ.get("NEWS_API_KEY")
@@ -35,7 +39,7 @@ def search_news_api(query:str, max_results: int = 5, days_back: int = 7) -> List
         if data.get("status") != "ok":
                     error_code = data.get("code", "unknown")
                     error_msg = data.get("message", "Unknown error")
-                    print(f"[NewsAPI Error] {error_code}:{error_msg}")
+                    logger.error("NewsAPI API error", extra={"code": error_code, "error_message": error_msg})
                     return[]
         #Estrai e formatta articoli
         articles = []
@@ -49,11 +53,12 @@ def search_news_api(query:str, max_results: int = 5, days_back: int = 7) -> List
         return articles
     
     except requests.Timeout:
-        print("[NewsAPI Error] Request timeout after 10s")
+        logger.error("NewsAPI request timeout after 10s")
         return []
     except requests.RequestException as e:
-        print(f"[NewsAPI Error] Network error: {e}")
+        logger.error("NewsAPI network error", exc_info=e)
         return []
     except json.JSONDecodeError:
-        print("[NewsAPI Error] Invalid JSON response")
+        logger.error("NewsAPI invalid JSON response")
         return []
+

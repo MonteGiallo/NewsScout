@@ -1,5 +1,12 @@
 import pytest
 from unittest.mock import MagicMock, AsyncMock
+import os
+
+# Set dummy API keys for all tests to avoid AuthenticationErrors on import
+os.environ["ANTHROPIC_API_KEY"] = "sk-ant-dummy-key-for-testing"
+os.environ["NEWS_API_KEY"] = "dummy-key-for-testing"
+os.environ["TAVILY_API_KEY"] = "dummy-key-for-testing"
+
 
 @pytest.fixture
 def mock_job_context():

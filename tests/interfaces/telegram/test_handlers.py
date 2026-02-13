@@ -178,9 +178,11 @@ async def test_execute_tool_calls_tavily():
 # --- Test handle_message (bot.py integration) ---
 
 @pytest.mark.asyncio
-async def test_handle_message_calls_process():
+async def test_handle_message_calls_process(mocker):
     """handle_message passa il testo a process_message e risponde."""
     from interfaces.telegram.bot import handle_message
+
+    mock_bot = AsyncMock()
 
     mock_message = MagicMock()
     mock_message.text = "AI news today"
@@ -188,18 +190,21 @@ async def test_handle_message_calls_process():
     mock_message.from_user.id = 12345
     mock_message.chat.id = 67890
     mock_message.answer = AsyncMock()
-    # bot.send_chat_action è il metodo usato da handle_message (aiogram 3.x)
-    mock_message.bot.send_chat_action = AsyncMock()
+    mock_message.bot = mock_bot
 
-    with patch("interfaces.telegram.bot.process_message", new_callable=AsyncMock, return_value="Here are the latest news."):
+    with patch("interfaces.telegram.bot.process_message", new_callable=AsyncMock, return_value="Here are the latest news.") as mock_process:
         await handle_message(mock_message)
 
-    # Verifica typing indicator (usa bot.send_chat_action, non answer_chat_action)
-    mock_message.bot.send_chat_action.assert_called_once_with(
+    # Verify that the process_message function was called
+    mock_process.assert_called_once_with("AI news today")
+
+    # Verify that the typing indicator was sent
+    mock_bot.send_chat_action.assert_called_once_with(
         chat_id=mock_message.chat.id, action="typing"
     )
-    # Verifica che la risposta sia stata inviata
+    # Verify that the final answer was sent
     mock_message.answer.assert_called_once_with("Here are the latest news.")
+
 
 
 @pytest.mark.asyncio
@@ -235,7 +240,8 @@ async def test_cmd_analyze_launches_background_task():
     # e asyncio.create_task per verificare che venga lanciata
     with patch("interfaces.telegram.bot.analyze_query", new_callable=AsyncMock) as mock_analyze, \
          patch("interfaces.telegram.bot.asyncio.create_task") as mock_task:
-        await cmd_analyze(mock_message)
+        mock_bot = MagicMock()
+        await cmd_analyze(mock_message, mock_bot)
 
     # Deve rispondere subito con "Analyzing..."
     mock_message.answer.assert_called_once()
@@ -255,8 +261,9 @@ async def test_cmd_analyze_requires_topic():
     mock_message = MagicMock()
     mock_message.text = "/analyze"
     mock_message.answer = AsyncMock()
+    mock_bot = MagicMock()
 
-    await cmd_analyze(mock_message)
+    await cmd_analyze(mock_message, mock_bot)
 
     answer_text = mock_message.answer.call_args[0][0]
     assert "usage" in answer_text.lower()

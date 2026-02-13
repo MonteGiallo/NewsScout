@@ -13,12 +13,9 @@ import logging
 from pathlib import Path
 
 import aiosqlite
+from shared.config import settings
 
 logger = logging.getLogger(__name__)
-
-# Il DB file vive nella stessa directory del modulo
-# Sarà creato automaticamente da init_db() al primo avvio
-DB_PATH = Path(__file__).parent / "newsscout.db"
 
 
 async def init_db() -> None:
@@ -30,11 +27,11 @@ async def init_db() -> None:
     schema_path = Path(__file__).parent / "schema.sql"
     schema_sql = schema_path.read_text()
 
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(str(settings.db_path)) as db:
         await db.executescript(schema_sql)
         await db.commit()
 
-    logger.info(f"Database initialized at {DB_PATH}")
+    logger.info(f"Database initialized at {settings.db_path}")
 
 
 async def add_user(telegram_id: int) -> None:
@@ -43,7 +40,7 @@ async def add_user(telegram_id: int) -> None:
     OR IGNORE significa: se l'utente esiste già, non fare nulla.
     Questo previene errori quando l'utente fa /start più volte.
     """
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(str(settings.db_path)) as db:
         cursor = await db.execute(
             "INSERT OR IGNORE INTO users (telegram_id) VALUES (?)",
             (telegram_id,)
@@ -68,7 +65,7 @@ async def follow_topic(telegram_id: int, topic: str) -> bool:
     lasciarla propagare (fail fast pattern).
     """
     try:
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with aiosqlite.connect(str(settings.db_path)) as db:
             await db.execute(
                 "INSERT INTO followed_topics (telegram_id, topic) VALUES (?, ?)",
                 (telegram_id, topic)
@@ -92,7 +89,7 @@ async def unfollow_topic(telegram_id: int, topic: str) -> bool:
     Returns:
         True se il topic è stato rimosso, False se non era seguito
     """
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(str(settings.db_path)) as db:
         cursor = await db.execute(
             "DELETE FROM followed_topics WHERE telegram_id = ? AND topic = ?",
             (telegram_id, topic)
@@ -116,7 +113,7 @@ async def get_followed_topics(telegram_id: int) -> list[str]:
     Returns:
         Lista di topic (ordinati per data di creazione, più recenti ultimi)
     """
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(str(settings.db_path)) as db:
         cursor = await db.execute(
             "SELECT topic FROM followed_topics WHERE telegram_id = ? ORDER BY created_at",
             (telegram_id,)
@@ -138,7 +135,7 @@ async def mark_news_seen(telegram_id: int, news_url: str) -> None:
         telegram_id: ID Telegram dell'utente
         news_url: URL dell'articolo visto
     """
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(str(settings.db_path)) as db:
         await db.execute(
             "INSERT OR IGNORE INTO seen_news (telegram_id, news_url) VALUES (?, ?)",
             (telegram_id, news_url)
@@ -160,7 +157,7 @@ async def is_news_seen(telegram_id: int, news_url: str) -> bool:
     Returns:
         True se l'utente ha già visto questa news, False altrimenti
     """
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(str(settings.db_path)) as db:
         cursor = await db.execute(
             "SELECT 1 FROM seen_news WHERE telegram_id = ? AND news_url = ? LIMIT 1",
             (telegram_id, news_url)

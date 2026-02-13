@@ -16,8 +16,9 @@ import aiosqlite
 from aiogram import Bot
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from memory.user_store import DB_PATH, get_followed_topics, is_news_seen, mark_news_seen
+from memory.user_store import get_followed_topics, is_news_seen, mark_news_seen
 from tools.tavily_search import search_news
+from shared.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +124,7 @@ async def check_notifications(bot: Bot) -> None:
     """
     try:
         # Query per ottenere tutti i telegram_id univoci che seguono topic
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with aiosqlite.connect(str(settings.db_path)) as db:
             cursor = await db.execute(
                 "SELECT DISTINCT telegram_id FROM followed_topics"
             )
@@ -159,8 +160,8 @@ async def check_notifications(bot: Bot) -> None:
 def start_scheduler(bot: Bot) -> AsyncIOScheduler:
     """Avvia lo scheduler per le notifiche periodiche.
 
-    Lo scheduler esegue check_notifications() ogni 30 minuti.
-    Il primo check avviene 30 minuti dopo l'avvio del bot.
+    Lo scheduler esegue check_notifications() ogni N secondi definiti in config.
+    Il primo check avviene N secondi dopo l'avvio del bot.
 
     Args:
         bot: Istanza Bot da passare al job
@@ -170,12 +171,10 @@ def start_scheduler(bot: Bot) -> AsyncIOScheduler:
     """
     scheduler = AsyncIOScheduler()
 
-    # Job: esegui check_notifications ogni 30 minuti
-    # Per test manuali: cambiare a minutes=1, poi ripristinare a 30 prima del commit
     scheduler.add_job(
         check_notifications,
         trigger="interval",
-        minutes=30,  # Production interval: Cambia a 1 per test manuali, poi ripristina a 30
+        seconds=settings.scheduler_interval,
         args=[bot],
         id="news_notifications",
         name="Check news for followed topics",
@@ -183,6 +182,6 @@ def start_scheduler(bot: Bot) -> AsyncIOScheduler:
     )
 
     scheduler.start()
-    logger.info("Notification scheduler started (interval: 1 minute FOR TESTING)")
+    logger.info(f"Notification scheduler started (interval: {settings.scheduler_interval} seconds)")
 
     return scheduler

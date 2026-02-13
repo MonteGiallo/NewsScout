@@ -142,3 +142,15 @@ git commit -m "feat(hardening): centralize config with pydantic settings"
 ## Post-Implementation Updates
 
 [Agent fills after completion]
+
+- **Pydantic Validation**: `pydantic-settings` is strict by default and will raise errors for environment variables present in `.env` but not defined in the `Settings` class. The `Settings` model had to be updated to include all variables from `.env.example` to prevent validation failures. Voice-related keys were marked as `Optional` to allow the Telegram bot to run without them.
+- **Test Fixture Refactoring**: The existing tests relied on patching a `DB_PATH` constant in multiple modules. After centralizing config, this approach failed. The tests were updated to use `pytest`'s `monkeypatch` fixture to override `settings.db_path` directly. This is a cleaner pattern that works with the new config system. Example from `tests/memory/test_user_store.py`:
+  ```python
+  @pytest_asyncio.fixture
+  async def test_db(tmp_path, monkeypatch):
+      from shared.config import settings
+      monkeypatch.setattr(settings, "db_path", tmp_path / "test.db")
+      await init_db()
+      yield settings.db_path
+  ```
+- **Command Execution**: All python scripts and `pytest` must be run via `uv run` (e.g., `uv run pytest tests/`) to ensure they execute within the project's virtual environment and have access to all installed dependencies. A direct call to `pytest` failed because `pytest-asyncio` was not found in the global path.

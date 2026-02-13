@@ -165,3 +165,7 @@ git commit -m "feat(hardening): add rotating file logging"
 ## Post-Implementation Updates
 
 [Agent fills after completion]
+
+- **Root Logger Configuration**: Instead of creating a new "newsscout" logger, the implementation configured the root logger. This is a more robust pattern as it automatically captures logs from all modules (including dependencies like `aiogram` and `apscheduler`) that use the standard `logging.getLogger(__name__)`. This avoids the need to change every `getLogger()` call throughout the app.
+- **`extra` Dictionary Keys**: A `KeyError: "Attempt to overwrite 'message' in LogRecord"` was encountered during testing. This was caused by using a reserved keyword (`message`) as a key in the `extra` dictionary for a log call. The fix was to rename the key to something not in the `LogRecord`'s standard attributes (e.g., `error_message`). This is an important convention to follow for structured logging.
+- **`.gitignore` for Logs**: The plan was slightly contradictory about gitignoring logs. The final implementation added `/logs/` to `.gitignore` to prevent committing any log files, while the `logs/` directory is created programmatically if it doesn't exist. This keeps the repository clean.

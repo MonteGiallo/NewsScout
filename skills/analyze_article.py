@@ -7,6 +7,10 @@ from typing import Dict
 from agent.models import ArticleAnalysis
 
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 class ArticleAnalyzer:
     """Analyzes a single news article using Claude"""
 
@@ -64,7 +68,7 @@ class ArticleAnalyzer:
                 return ArticleAnalysis(**data)
 
         except (json.JSONDecodeError, KeyError, anthropic.APIError) as e:
-            print(f"[Analyzer Error] {e}")
+            logger.error("Article analysis failed", exc_info=e)
 
         return ArticleAnalysis(
             summary="Analysis failed",
@@ -108,4 +112,6 @@ class ArticleAnalyzer:
                         if hasattr(event.delta, 'text'):
                             yield event.delta.text
         except anthropic.APIError as e:
-            yield f"\n[Analyzer Error] {e}\n"
+            logger.error("Article analysis stream failed", exc_info=e)
+            yield "\n[Analysis Error]\n"
+

@@ -1,11 +1,17 @@
 import sys
 import typer
 from dotenv import load_dotenv
+import logging
 
 # Load environment variables before other imports
 load_dotenv()
 
 from agent.agent import NewsAgent
+from shared.logging_config import setup_logging
+
+# Setup logging
+setup_logging()
+logger = logging.getLogger(__name__)
 
 app = typer.Typer()
 
@@ -13,16 +19,15 @@ app = typer.Typer()
 @app.command()
 def search(query: str):
     """Search and summarize news on a topic."""
-    print(f"Searching for news about: '{query}'")
+    logger.info(f"Searching for news about: '{query}'")
     agent = NewsAgent()
     result = agent.fetch_news(query)
 
-    print("\n--- Summary ---")
-    print(result["summary"])
+    logger.info(f"Summary: {result['summary']}")
 
-    print("\n--- Articles ---")
+    logger.info("--- Articles ---")
     for article in result["articles"]:
-        print(f"- {article['title']} ({article['source']})")
+        logger.info(f"- {article['title']} ({article['source']})")
 
 
 @app.command(context_settings={"allow_extra_args": True, "ignore_unknown_options": True})

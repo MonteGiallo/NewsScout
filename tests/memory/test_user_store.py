@@ -25,19 +25,19 @@ from memory.user_store import (
 
 
 @pytest_asyncio.fixture
-async def test_db(tmp_path):
+async def test_db(tmp_path, monkeypatch):
     """Override DB_PATH con un file temporaneo.
 
     Questo fixture è async perché init_db() è async.
-    Salva il DB_PATH originale, lo sostituisce con un temp file,
-    inizializza lo schema, e poi ripristina il path originale
-    alla fine del test (cleanup automatico).
+    Usa monkeypatch per sovrascrivere settings.db_path, garantendo
+    che tutti i moduli che importano `settings` usino il DB di test.
     """
-    original_path = store.DB_PATH
-    store.DB_PATH = tmp_path / "test.db"
+    from shared.config import settings
+    monkeypatch.setattr(settings, "db_path", tmp_path / "test.db")
     await init_db()
-    yield store.DB_PATH
-    store.DB_PATH = original_path  # Ripristina per non interferire con altri test
+    yield settings.db_path
+    # monkeypatch fa il cleanup automaticamente
+
 
 
 @pytest.mark.asyncio
