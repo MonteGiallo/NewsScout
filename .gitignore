@@ -51,5 +51,6 @@ memory/newsscout.db
 memory/*.db.claude/settings.local.json
 
 # Local documentation
-GUIDE.md
 PLAN.md
+GUIDE.md
+

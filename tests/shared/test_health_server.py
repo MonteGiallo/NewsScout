@@ -28,17 +28,13 @@ def mock_bot():
     """Mock aiogram Bot with open session."""
     bot = MagicMock()
     bot.session = MagicMock()
-    bot.session.closed = False
     return bot
 
 
 @pytest.fixture
-def mock_bot_closed():
-    """Mock aiogram Bot with closed session."""
-    bot = MagicMock()
-    bot.session = MagicMock()
-    bot.session.closed = True
-    return bot
+def mock_bot_unavailable():
+    """Mock unavailable bot (None)."""
+    return None
 
 
 @pytest.fixture
@@ -89,9 +85,9 @@ async def test_health_returns_503_when_scheduler_down(mock_bot):
 
 
 @pytest.mark.asyncio
-async def test_health_returns_503_when_bot_session_closed(mock_scheduler, mock_bot_closed):
-    """Bot session closed → 503 degraded."""
-    server = HealthServer(mock_scheduler, mock_bot_closed)
+async def test_health_returns_503_when_bot_unavailable(mock_scheduler, mock_bot_unavailable):
+    """Bot unavailable (None) → 503 degraded."""
+    server = HealthServer(mock_scheduler, mock_bot_unavailable)
 
     with patch("shared.health_server.aiosqlite") as mock_aiosqlite:
         mock_conn = AsyncMock()
