@@ -37,6 +37,9 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "real_api: tests that call real external APIs",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["agent", "tools", "skills", "config", "interfaces"]

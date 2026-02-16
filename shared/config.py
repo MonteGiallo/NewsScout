@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from pydantic import ConfigDict
 from pathlib import Path
 from typing import Optional
 
@@ -38,9 +39,6 @@ class Settings(BaseSettings):
     backup_dir: Path = Path("backups")
     backup_retention_days: int = 7
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        case_sensitive = False
+    model_config = ConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 settings = Settings()
