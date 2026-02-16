@@ -1,0 +1,17 @@
+services:
+  newsscout:
+    build: .
+    container_name: newsscout-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DB_PATH=/data/newsscout.db
+      - LOG_FILE=/data/logs/newsscout.log
+      - BACKUP_DIR=/data/backups
+    volumes:
+      - newsscout-data:/data
+    ports:
+      - "8080:8080"
+
+volumes:
+  newsscout-data:

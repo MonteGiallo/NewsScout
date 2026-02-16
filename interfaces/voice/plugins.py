@@ -1,9 +1,5 @@
 from livekit.plugins import deepgram, anthropic, silero
-from config.settings import (
-    DEEPGRAM_API_KEY,
-    ANTHROPIC_API_KEY,
-    VOICE_LANGUAGE,
-)
+from shared.config import settings
 
 
 def get_stt():
@@ -12,7 +8,7 @@ def get_stt():
         model="nova-2",
         language="en",
         smart_format=True,
-        api_key=DEEPGRAM_API_KEY,
+        api_key=settings.deepgram_api_key,
     )
 
 
@@ -20,15 +16,15 @@ def get_llm():
     """Anthropic Claude - ottimizzato per risposte vocali italiane"""
     return anthropic.LLM(
         model="claude-sonnet-4-5-20250929",
-        temperature=0.7,    # Linguaggio naturale e vario (non robotico)
-        max_tokens=150,     # ~30 secondi di audio parlato
-        api_key=ANTHROPIC_API_KEY,
+        temperature=0.7,
+        max_tokens=150,
+        api_key=settings.anthropic_api_key,
     )
 
 
 def get_tts():
-    return deepgram.TTS(model="aura-asteria-en", api_key=DEEPGRAM_API_KEY)
+    return deepgram.TTS(model="aura-asteria-en", api_key=settings.deepgram_api_key)
 
 
-def get_vad():  # ✅ Sync function
-    return silero.VAD.load()  # ✅ No await
+def get_vad():
+    return silero.VAD.load()

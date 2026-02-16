@@ -49,8 +49,11 @@ class HealthServer:
             logger.error("Health check: DB unreachable", extra={"error": str(e)})
 
         # Bot session check
-        if self.bot and not self.bot.session.closed:
-            checks["bot"] = True
+        try:
+            if self.bot and self.bot.session:
+                checks["bot"] = True
+        except Exception as e:
+            logger.error("Health check: Bot session error", extra={"error": str(e)})
 
         all_healthy = all(checks.values())
         status_code = 200 if all_healthy else 503

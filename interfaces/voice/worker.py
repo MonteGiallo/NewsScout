@@ -9,7 +9,7 @@ from livekit.agents import (
     function_tool,
 )
 from agent.agent import NewsAgent
-from config.settings import ANTHROPIC_API_KEY
+from shared.config import settings
 from .plugins import get_stt, get_llm, get_tts, get_vad
 
 SYSTEM_PROMPT = """
@@ -23,7 +23,7 @@ CRITICAL RULES:
 """
 
 # NewsAgent "cervello" - il motore di ricerca news con loop agentico
-news_agent_brain = NewsAgent(api_key=ANTHROPIC_API_KEY)
+news_agent_brain = NewsAgent(api_key=settings.anthropic_api_key)
 
 
 @function_tool
