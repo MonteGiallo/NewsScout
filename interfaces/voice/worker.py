@@ -62,7 +62,7 @@ async def search_and_analyze_news(
                 user_query=query,
                 model="claude-haiku-4-5-20251001",
             ),
-            timeout=15.0,
+            timeout=45.0,
         )
 
         # Valida il risultato: None, dict vuoto, o "summary" mancante sono tutti invalid

@@ -11,7 +11,8 @@ class NewsAgent:
     
     def __init__(self, api_key: str = None, use_mock: bool= False):
         self.client = anthropic.Anthropic(
-            api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
+            api_key=api_key or os.environ.get("ANTHROPIC_API_KEY"),
+            max_retries=3,
         )
         self.use_mock = use_mock # Flag per test - tieni il mock disponibile
         # System prompt - cached per risparmiare token nelle iterazioni dell'agentic loop
