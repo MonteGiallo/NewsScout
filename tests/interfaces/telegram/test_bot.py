@@ -32,4 +32,4 @@ async def test_cmd_start_sends_welcome():
 
     # Verifico il contenuto del messaggio
     args, _ = mock_message.answer.call_args
-    assert "NewsScout ready" in args[0]
+    assert "Welcome to NewsScout" in args[0]

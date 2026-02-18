@@ -46,9 +46,10 @@ def search_news_api(query:str, max_results: int = 5, days_back: int = 7) -> List
         for article in data.get("articles", [])[:max_results]:
              articles.append({
                   "title": article.get("title", "No title"),
-                  "source": article.get("url",""),
+                  "source": article.get("source", {}).get("name", ""),
+                  "url": article.get("url",""),
                   "published": article.get("publishedAt", ""),
-                  "description": article.get("description", "")[:200]
+                  "description": (article.get("description") or "")[:200]
              })
         return articles
     

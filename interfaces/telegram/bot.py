@@ -68,13 +68,13 @@ async def cmd_start(message: types.Message) -> None:
     """Handler per il comando /start."""
     await add_user(message.from_user.id)
     await message.answer(
-        "NewsScout ready.\n\n"
-        "Commands:\n"
-        "/follow [topic] - Track topic for notifications\n"
-        "/unfollow [topic] - Stop tracking\n"
-        "/list - Show followed topics\n"
-        "/analyze [topic] - Deep analysis (10-15s)\n\n"
-        "Or send query for quick answer."
+        "*Welcome to NewsScout* 🔍\n\n"
+        "Your AI-powered news assistant. Ask me anything or use a command:\n\n"
+        "/follow [topic] — get notified when there's news on a topic\n"
+        "/unfollow [topic] — stop tracking a topic\n"
+        "/list — see what you're following\n"
+        "/analyze [topic] — deep analysis with sources (10-15s)\n\n"
+        "Or just ask: _\"What's happening with electric vehicles?\"_"
     )
 
 
