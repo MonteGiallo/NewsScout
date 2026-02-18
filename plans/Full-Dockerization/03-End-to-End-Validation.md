@@ -90,4 +90,31 @@ Open PR to main. Squash merge after review.
 
 ## Post-Implementation Updates
 
-[Leave empty. Fill after completing the step.]
+**Completato: 2026-02-18**
+
+### Risultati validazione
+
+| Check | Risultato |
+|---|---|
+| `docker compose ps` — entrambi `Up` | ✅ PASS |
+| `newsscout-bot` health check | ✅ `healthy` (HTTP 200 `/health`) |
+| `newsscout-voice` log avvio | ✅ `registered worker` su LiveKit Cloud (Germany 2) |
+| Persistence (down → up senza `-v`) | ✅ DB `/data/newsscout.db` preservato |
+| Restart resilience (`restart newsscout-voice`) | ✅ `Up` in ~8s, ri-registrato LiveKit Cloud |
+
+### File modificati
+
+- `CLAUDE.md`: aggiunta sezione `## Operations` con i 5 comandi richiesti dal piano (start, stop, rebuild, logs per servizio, full reset). Inserita tra `## Docker Deployment` e `## Architecture`.
+
+### Osservazioni operative
+
+- **Voice worker**: log in formato JSON strutturato (livekit-agents). Il messaggio `"registered worker"` con `id` e `url` conferma la connessione a LiveKit Cloud. È lo stato atteso a regime.
+- **Telegram bot**: il messaggio `"Database initialized at /data/newsscout.db"` appare a ogni avvio — è normale; `init_db` apre il DB (se esiste) o lo crea (se nuovo). I dati persistono tra riavvii grazie al volume.
+- **Health check del bot**: passa a `healthy` in ~30–40s (curl interno su `/health`).
+
+### Milestone Full-Dockerization
+
+Tutti e tre i passi completati:
+- `01-Dockerfile-Voice` ✅
+- `02-Compose-Update` ✅
+- `03-End-to-End-Validation` ✅

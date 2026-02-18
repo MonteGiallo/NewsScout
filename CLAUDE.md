@@ -65,6 +65,33 @@ docker compose up -d --build
 - Container paths: DB at `/data/newsscout.db`, logs at `/data/logs/`, backups at `/data/backups/`
 - Default command: `uv run python -m interfaces.telegram.bot`
 
+## Operations
+
+Comandi operativi per il sistema a due servizi (Telegram bot + LiveKit voice worker).
+
+```bash
+# Avvio (entrambi i servizi)
+docker compose up -d
+
+# Stop (entrambi i servizi, volumi preservati)
+docker compose down
+
+# Rebuild dopo modifiche al codice
+docker compose up --build -d
+
+# Log in tempo reale di un singolo servizio
+docker compose logs -f newsscout          # Telegram bot
+docker compose logs -f newsscout-voice    # Voice worker
+
+# Reset completo (ATTENZIONE: cancella il volume dati — solo in dev)
+docker compose down -v && docker compose up --build -d
+```
+
+**Stato atteso a regime:**
+- `newsscout-bot`: `Up`, health check su `http://localhost:8080/health`
+- `newsscout-voice`: `Up`, connesso a LiveKit Cloud (log: "waiting for room assignment" è normale)
+- Volume `newsscout-data` condiviso: DB, log e backup persistono tra riavvii
+
 ## Architecture (Domain-Driven Design)
 
 ```
