@@ -26,13 +26,13 @@ uv run main.py voice dev
 uv run python -m interfaces.telegram.bot
 
 # Run tests excluding real API calls (preferred)
-pytest -k "not real_api"
+uv run pytest -k "not real_api"
 
 # Run a single test file
-pytest tests/agent/test_agent.py
+uv run pytest tests/agent/test_agent.py
 
 # Run a specific test
-pytest tests/agent/test_agent.py::test_with_mock
+uv run pytest tests/agent/test_agent.py::test_with_mock
 
 # Run demo scripts
 uv run examples/pipeline_demo.py
@@ -46,17 +46,17 @@ uv add package-name
 ## Docker Deployment
 
 ```bash
-# Build and run with docker-compose
-docker-compose up -d
+# Build and run (Docker Compose v2 plugin syntax — no hyphen)
+docker compose up -d
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop
-docker-compose down
+docker compose down
 
 # Rebuild after code changes
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 **Container details:**
@@ -65,17 +65,45 @@ docker-compose up -d --build
 - Container paths: DB at `/data/newsscout.db`, logs at `/data/logs/`, backups at `/data/backups/`
 - Default command: `uv run python -m interfaces.telegram.bot`
 
+## Operations
+
+Comandi operativi per il sistema a due servizi (Telegram bot + LiveKit voice worker).
+
+```bash
+# Avvio (entrambi i servizi)
+docker compose up -d
+
+# Stop (entrambi i servizi, volumi preservati)
+docker compose down
+
+# Rebuild dopo modifiche al codice
+docker compose up --build -d
+
+# Log in tempo reale di un singolo servizio
+docker compose logs -f newsscout          # Telegram bot
+docker compose logs -f newsscout-voice    # Voice worker
+
+# Reset completo (ATTENZIONE: cancella il volume dati — solo in dev)
+docker compose down -v && docker compose up --build -d
+```
+
+**Stato atteso a regime:**
+- `newsscout-bot`: `Up`, health check su `http://localhost:8080/health`
+- `newsscout-voice`: `Up`, connesso a LiveKit Cloud (log: "waiting for room assignment" è normale)
+- Volume `newsscout-data` condiviso: DB, log e backup persistono tra riavvii
+
 ## Architecture (Domain-Driven Design)
 
 ```
-agent/     → Core NewsAgent class with agentic loop and Pydantic models
+agent/     → Core NewsAgent class (agent.py), Pydantic models (models.py), system prompts (prompts.py),
+             and centralized tool registry for the Telegram Fast Lane (tools_registry.py)
 tools/     → Atomic external-facing functions (search_news_api, tavily_search)
 skills/    → High-level workflows combining tools (e.g., ArticleAnalyzer)
 interfaces/→ Channel adapters (CLI, voice via LiveKit, Telegram via aiogram)
 memory/    → SQLite persistence layer (user_store.py: users, followed topics, seen articles)
 shared/    → Production infrastructure (centralized config, logging, backup, health check)
 config/    → Legacy settings module (prefer shared/config.py for new code)
-plans/     → Feature-based directories with numbered implementation steps (e.g., LiveKit-Integration/00-*.md)
+plans/     → Feature-based directories with numbered implementation steps (e.g., full-dockerization/00-*.md)
 main.py    → Single unified CLI entry point (Typer, two subcommands: search + voice)
 ```
 
@@ -88,6 +116,8 @@ main.py    → Single unified CLI entry point (Typer, two subcommands: search + 
 - **Tools** (`tools/`): Atomic, single-responsibility functions that interact with external APIs. The agent calls these directly via tool-use.
   - `search_news_api` (sync, via NewsAPI.org) — used by `NewsAgent`
   - `tavily_search.search_news` (async, via Tavily API) — uses lazy singleton `AsyncTavilyClient`, intended for the Telegram Fast Lane
+- **Tool Registry** (`agent/tools_registry.py`): Centralized dispatcher for the Telegram Fast Lane. Defines `TAVILY_TOOL_SCHEMA` (the JSON schema exposed to Claude) and `execute_tool(tool_name, tool_input)` (async dispatcher that maps tool names to real functions). Separate from the hardcoded schema in `agent/agent.py` to avoid touching the core shared with the voice interface.
+- **Prompts** (`agent/prompts.py`): System prompts for Telegram lanes. `ANALYSIS_SYSTEM_PROMPT` drives the Slow Lane (Sonnet) to produce structured Markdown reports with Key Points, Deep Dive, and Implications sections.
 - **Skills** (`skills/`): Higher-level workflows that orchestrate tools and Claude calls. Example: `ArticleAnalyzer` takes an article and returns a structured `ArticleAnalysis` (Pydantic model with summary, sentiment, topics). Default model: `claude-haiku-4-5-20251001`.
 
 ### Voice interface (interfaces/voice/)
@@ -134,6 +164,10 @@ To mock an `end_turn` response: build a `MagicMock` with `stop_reason="end_turn"
 
 Voice test fixtures live in `tests/conftest.py`: `mock_job_context` (simulates LiveKit JobContext) and `mock_plugins` (patches all plugin factories — STT, TTS, VAD, LLM — to avoid real API calls). Voice tests use `pytest-asyncio`.
 
+### Root conftest gotcha
+
+`tests/conftest.py` sets `ANTHROPIC_API_KEY`, `NEWS_API_KEY`, and `TAVILY_API_KEY` to dummy values at **module level** (not inside a fixture). This is necessary because `shared/config.py` validates all required keys on import — without these stubs, any test file that imports project modules would raise a `ValidationError` before even running.
+
 ### Telegram test gotcha
 
 `interfaces/telegram/config.py` validates `TELEGRAM_BOT_TOKEN` at import-time and raises `ValueError` if missing. The fix: `tests/interfaces/telegram/conftest.py` sets `os.environ.setdefault("TELEGRAM_BOT_TOKEN", "000000000:fake-test-token")` at **module level** (not inside a fixture), because conftest is loaded before test files import `bot.py`.
@@ -157,7 +191,7 @@ Requires Python >=3.12. API keys loaded from `.env` (see `.env.example`). All se
 
 **Required keys**: `ANTHROPIC_API_KEY`, `NEWS_API_KEY`, `TAVILY_API_KEY`, `TELEGRAM_BOT_TOKEN`
 
-**Optional** (voice interface only): `DEEPGRAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `OPENAI_API_KEY`
+**Optional** (voice interface only): `DEEPGRAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`
 
 **Optional configuration**: `DB_PATH`, `LOG_LEVEL`, `LOG_FILE`, `LOG_MAX_BYTES`, `LOG_BACKUP_COUNT`, `HEALTH_CHECK_PORT`, `SCHEDULER_INTERVAL`, `VOICE_LANGUAGE`
 
