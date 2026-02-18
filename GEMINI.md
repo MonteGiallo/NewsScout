@@ -36,7 +36,7 @@ uv add <package-name>
 -   **Package Management:** uv
 -   **Configuration:** Pydantic (`pydantic-settings`)
 -   **Chat Interface:** Telegram (aiogram)
--   **Voice & Real-time:** LiveKit, Deepgram (STT/TTS), Silero (VAD)
+-   **Voice & Real-time:** `livekit-agents` with plugins for Deepgram (STT/TTS) and Silero (VAD)
 -   **Data/News:** NewsAPI, Tavily API
 -   **Persistence:** SQLite
 -   **Testing:** pytest, pytest-asyncio
