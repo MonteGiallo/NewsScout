@@ -43,6 +43,28 @@ uv add package-name
 
 **Warning**: `pytest` without `-k "not real_api"` runs `test_with_real_api` which consumes Anthropic + NewsAPI quota.
 
+## Docker Deployment
+
+```bash
+# Build and run with docker-compose
+docker-compose up -d
+
+# View logs
+docker-compose logs -f
+
+# Stop
+docker-compose down
+
+# Rebuild after code changes
+docker-compose up -d --build
+```
+
+**Container details:**
+- Health check endpoint: `http://localhost:8080/health`
+- Persistent data stored in Docker volume `newsscout-data`
+- Container paths: DB at `/data/newsscout.db`, logs at `/data/logs/`, backups at `/data/backups/`
+- Default command: `uv run python -m interfaces.telegram.bot`
+
 ## Architecture (Domain-Driven Design)
 
 ```
@@ -53,7 +75,7 @@ interfaces/→ Channel adapters (CLI, voice via LiveKit, Telegram via aiogram)
 memory/    → SQLite persistence layer (user_store.py: users, followed topics, seen articles)
 shared/    → Production infrastructure (centralized config, logging, backup, health check)
 config/    → Legacy settings module (prefer shared/config.py for new code)
-plans/     → Numbered implementation plans for complex features
+plans/     → Feature-based directories with numbered implementation steps (e.g., LiveKit-Integration/00-*.md)
 main.py    → Single unified CLI entry point (Typer, two subcommands: search + voice)
 ```
 
@@ -122,7 +144,7 @@ Voice test fixtures live in `tests/conftest.py`: `mock_job_context` (simulates L
 
 ## Development Protocol
 
-1. **Plan first**: Before implementing complex features, check for a plan in `plans/`. Plans are organized as numbered directories with an overview file and sequential step files.
+1. **Plan first**: Before implementing complex features, check for a plan in `plans/`. Plans are organized as feature directories (e.g., `LiveKit-Integration/`) containing numbered markdown files (`00-*.md`, `01-*.md`, etc.) to be executed sequentially.
 2. **Strict adherence**: Execute only what is in the active plan file.
 3. **Package management**: Always use `uv add/run/sync`. Never use `pip` directly.
 4. **No linter/formatter configured**: The project does not use ruff, black, or any formatter. Do not assume one exists.
@@ -136,6 +158,8 @@ Requires Python >=3.12. API keys loaded from `.env` (see `.env.example`). All se
 **Required keys**: `ANTHROPIC_API_KEY`, `NEWS_API_KEY`, `TAVILY_API_KEY`, `TELEGRAM_BOT_TOKEN`
 
 **Optional** (voice interface only): `DEEPGRAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `OPENAI_API_KEY`
+
+**Optional configuration**: `DB_PATH`, `LOG_LEVEL`, `LOG_FILE`, `LOG_MAX_BYTES`, `LOG_BACKUP_COUNT`, `HEALTH_CHECK_PORT`, `SCHEDULER_INTERVAL`, `VOICE_LANGUAGE`
 
 **Models**: Hardcoded per-component — `claude-haiku-4-5-20251001` for agent/skills, `claude-sonnet-4-5-20250929` for voice LLM. The `ANTHROPIC_MODEL` env var in `config/settings.py` is legacy and **not used by agent code**.
 

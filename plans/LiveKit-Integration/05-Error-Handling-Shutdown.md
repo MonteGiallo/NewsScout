@@ -1,16 +1,15 @@
 # Step 05: Error Handling and Graceful Shutdown
 
 ## Goal
-Make voice adapter production-resilient. Handle failures in STT, LLM, TTS, and LiveKit connection. Add graceful shutdown matching the Telegram bot pattern.
+Make voice adapter production-resilient. Focus error handling where WE control the code: the tool function, filler injection, and session entrypoint. Respect that LiveKit agents SDK manages its own lifecycle (shutdown, reconnection, STT/TTS pipeline errors).
 
 ## Previous Context
-Depends on: 04-Voice-Pipeline-Filler
-Reference: `interfaces/telegram/bot.py` for shutdown pattern
+Depends on: 04-Voice-Pipeline-Filler (filler injection working, ctx.session.say() without await)
+Reference: `interfaces/telegram/bot.py` for patterns (but don't copy blindly — voice worker lifecycle is managed by `cli.run_app()`)
 
 ## Files
-- `interfaces/voice/worker.py` (modify: shutdown handlers, error recovery)
-- `interfaces/voice/plugins.py` (modify: error handling on plugin initialization)
-- `shared/health_server.py` (modify: optional voice adapter health check)
+- `interfaces/voice/worker.py` (modify: error handling in tool function, entrypoint, and filler)
+- `interfaces/voice/plugins.py` (modify: defensive plugin initialization)
 
 ## Pre-Verification
 ```bash
@@ -21,63 +20,123 @@ uv run pytest -k "not real_api" --tb=short
 
 ## Implementation
 
-### 1. Graceful shutdown in worker.py
-Follow `bot.py` pattern:
-- Register signal handlers for SIGINT, SIGTERM
-- Shutdown sequence:
-  1. Stop accepting new room connections
-  2. Disconnect from active LiveKit room(s)
-  3. Close agent session
-  4. Cancel pending async tasks
-  5. Log shutdown complete
-- Use `asyncio.Event` for shutdown coordination (same as bot.py)
+### 1. Understand what the SDK already handles
+Before writing code, explore what LiveKit agents SDK handles automatically:
+```bash
+uv run python -c "from livekit.agents import AgentSession; help(AgentSession)"
+uv run python -c "from livekit.agents import cli; help(cli.run_app)"
+```
 
-### 2. Error handling — STT failures
-- Deepgram STT can fail: network timeout, API key exhausted, audio format issues
-- Wrap STT processing in try/except
-- On failure: log error, send voice message "I didn't catch that, could you repeat?" via TTS
-- Do NOT crash the agent — continue listening
+`cli.run_app()` already manages:
+- Signal handling (SIGINT/SIGTERM)
+- Worker registration and deregistration
+- Process spawning and cleanup
+- Reconnection to LiveKit Cloud
 
-### 3. Error handling — LLM failures
-- Claude API can fail: rate limit (429), server error (500), timeout
-- On failure: log error, send "I'm having trouble thinking right now, try again in a moment"
-- Implement simple retry with backoff for 429s (max 2 retries)
+Do NOT re-implement shutdown signal handlers — they will conflict with the SDK.
 
-### 4. Error handling — TTS failures
-- Deepgram TTS can fail: same network/API issues
-- On failure: log error — user won't hear anything but agent should not crash
-- Next user input triggers normal flow again
+### 2. Harden the tool function (search_and_analyze_news)
+This is where OUR code can fail. Current error handling exists but needs improvement:
 
-### 5. Error handling — LiveKit connection
-- Cloud connection can drop: network issues, token expiry
-- LiveKit agents SDK has reconnection built in — verify it works
-- Log disconnection and reconnection events
+a) Filler injection failure — if `ctx.session.say()` fails, the search should still execute:
+```python
+try:
+    ctx.session.say(filler, allow_interruptions=True)
+except Exception as e:
+    logger.warning("Filler injection failed", extra={"error": str(e)})
+    # Continue — filler is nice-to-have, not critical
+```
 
-### 6. Health server integration (stretch goal)
-- Add optional voice status to health check
-- Only report voice health when voice adapter is running
-- In `HealthServer.__init__`, accept optional `voice_agent` parameter
-- Check: agent connected to LiveKit room
+b) Search timeout — `asyncio.to_thread` can hang if NewsAgent/API is unresponsive:
+- Wrap with `asyncio.wait_for(..., timeout=15.0)` — 15 seconds max
+- On timeout: return user-friendly message "The search is taking too long, please try again"
+
+c) Malformed results — strengthen the result validation:
+- Check for None, empty dict, missing "summary" key
+- Return clear fallback message instead of raw error
+
+d) Generic exception — current catch-all exists, ensure it logs full traceback and returns a spoken-friendly message (no stack traces in voice)
+
+### 3. Harden the entrypoint function
+The `entrypoint()` async function can fail during setup:
+
+a) Wrap `assistant.start()` and `ctx.connect()` in try/except:
+- If connection fails, log error and return (don't leave zombie session)
+- If `assistant.say()` greeting fails, log warning but continue (greeting is not critical)
+
+b) The `await main_task` at the end can raise if the session errors out:
+- Wrap in try/except, log the error
+- Session cleanup happens automatically via SDK
+
+### 4. Defensive plugin initialization in plugins.py
+Plugin creation can fail if API keys are invalid or services unreachable:
+
+a) `get_stt()`, `get_llm()`, `get_tts()` — wrap each in try/except:
+- Log which plugin failed and with what error
+- Re-raise with clear message: "Failed to initialize Deepgram STT: {error}"
+- This surfaces config issues at startup, not mid-conversation
+
+b) `get_vad()` — Silero VAD loads a model file. If it fails:
+- Log error with clear message
+- Re-raise (VAD is required, no fallback possible)
+
+### 5. Verify SDK shutdown behavior
+Manual test — do NOT implement custom shutdown:
+- Start worker: `uv run python -m interfaces.voice.worker start`
+- Connect via Playground, start a conversation
+- Hit Ctrl+C in terminal
+- Verify: worker logs shutdown, disconnects cleanly, exits with code 0
+- If it doesn't exit cleanly, THEN investigate — but expect the SDK handles it
 
 ## Validation
 ```bash
 uv run pytest -k "not real_api" --tb=short
 # Expected: all tests pass
 ```
-- Manual tests:
-  1. Start voice agent, Ctrl+C → should shutdown cleanly with log messages
-  2. Start voice agent without DEEPGRAM_API_KEY → should fail fast with clear error
-  3. During conversation, if network blips → agent should recover
+
+Manual tests:
+1. Start worker, Ctrl+C → verify clean shutdown (SDK handles it)
+2. Remove DEEPGRAM_API_KEY from .env, start worker → should fail fast with clear error from validate_adapter_config (Step 02)
+3. Ask for news search → should hear filler, then response (filler failure doesn't break search)
+4. Ask for news twice quickly → second search should work even if first is slow
 
 ## Clean State
 ```bash
-git add -A && git commit -m "feat(voice): error handling and graceful shutdown"
+git add -A && git commit -m "feat(voice): error handling for tool calls, entrypoint, and plugins"
 ```
 
 ## Notes
-- Don't over-engineer retries — simple is better for MVP
-- The health server integration is a stretch goal — skip if complex
+- Key principle: harden YOUR code, trust the SDK for its responsibilities
+- Don't add retry logic for LLM calls — the Anthropic SDK already has retry built in
+- Don't add reconnection logic — LiveKit SDK handles it
+- The health server integration is dropped from this step — voice worker runs as a separate process, integrating with the Telegram bot's health server adds coupling without clear benefit for MVP
 - Step 06 tests these error paths
 
 ## Post-Implementation Updates
-[Agent fills after completing step]
+
+### What was implemented
+- **`interfaces/voice/worker.py`**: 4 hardening points:
+  1. Filler injection wrapped in separate try/except (non-blocking failure)
+  2. `asyncio.to_thread()` wrapped with `asyncio.wait_for(timeout=15.0)` — returns voice-friendly message on timeout
+  3. `asyncio.TimeoutError` caught separately before generic Exception to give specific user message
+  4. Entrypoint stratified: init block, connect block, greeting block, main_task block — each with appropriate error handling
+  5. `import traceback` moved to top-level (was previously inline inside function)
+  6. Error messages returned to voice are now user-friendly, not technical (raw `str(e)` removed from user-facing messages)
+  7. Result validation strengthened: added `isinstance(result, dict)` check alongside existing None/summary checks
+
+- **`interfaces/voice/plugins.py`**: Added `import logging` + try/except to all 4 factory functions (get_stt, get_llm, get_tts, get_vad). Each re-raises as `RuntimeError(f"Failed to initialize X: {e}")` — surfaces config issues at startup with clear messages.
+
+### What was NOT implemented (intentionally)
+- No custom SIGINT/SIGTERM handlers — `cli.run_app()` handles this
+- No reconnection logic — LiveKit SDK handles it
+- No LLM retry logic — Anthropic SDK has built-in retry
+- No health server integration — out of scope for MVP (would add coupling)
+
+### Test outcome
+- 46 tests pass (no regressions). Existing `test_worker_startup_sequence` test passes unchanged — the new try/except wrappers are transparent in the happy path.
+
+### Pattern confirmed
+The `entrypoint()` initialization try block covers `get_vad()`, `Agent()`, `AgentSession()` together. If any fails, `assistant` is never assigned and we return early cleanly. Python's lack of block scoping means variables assigned inside try{} are accessible after — no need for pre-assignment to None.
+
+### Next step
+06-Test-Coverage is ready. The new error paths (timeout, filler failure, plugin init failure, connect failure) need unit tests that verify correct log messages and return values.

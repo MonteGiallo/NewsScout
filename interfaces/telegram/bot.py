@@ -7,7 +7,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command, CommandStart
 
-from shared.config import settings
+from shared.config import settings, validate_adapter_config
 from shared.logging_config import setup_logging
 from shared.backup import run_backup_task
 from shared.health_server import HealthServer
@@ -156,14 +156,13 @@ def register_handlers(dp: Dispatcher):
 async def main() -> None:
     """Avvia il bot e gestisce il ciclo di vita dell'applicazione."""
     try:
-        assert settings.telegram_bot_token, "TELEGRAM_BOT_TOKEN missing"
-        assert settings.db_path, "DB_PATH missing"
+        validate_adapter_config("telegram")
         logger.info(
             "Config loaded",
             extra={"db_path": settings.db_path, "scheduler": f"{settings.scheduler_interval}s"}
         )
-    except Exception:
-        logger.exception("Config validation failed")
+    except ValueError as e:
+        logger.error(f"Config validation failed: {e}")
         sys.exit(1)
         
     # Bot: gestisce la comunicazione HTTP con le API Telegram

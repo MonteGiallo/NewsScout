@@ -13,7 +13,6 @@ dependencies = [
     "livekit-agents>=1.4.1",
     "livekit-plugins-anthropic>=0.1",
     "livekit-plugins-deepgram>=0.1",
-    "livekit-plugins-openai>=1.4.1",
     "livekit-plugins-silero>=0.1",
     "pydantic>=2.0",
     "pydantic-settings>=2.0.0,<3.0.0",
