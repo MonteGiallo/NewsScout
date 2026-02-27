@@ -48,7 +48,8 @@ backups/
 
 # SQLite database - contiene dati utenti locali
 memory/newsscout.db
-memory/*.db.claude/settings.local.json
+memory/*.db
+.claude/settings.local.json
 
 # LLM context files (development-only)
 CLAUDE.md
