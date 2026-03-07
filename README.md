@@ -132,3 +132,9 @@ uv add package-name
 ```
 
 > **Note:** `pytest` without `-k "not real_api"` will hit live Anthropic + NewsAPI endpoints and consume quota.
+
+---
+
+## Development Notes
+
+This project was developed with AI-assisted coding (Claude by Anthropic) for pair programming, code review, and test generation. All code has been reviewed, tested, and is maintained by the author.
