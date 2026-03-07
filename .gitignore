@@ -55,3 +55,7 @@ memory/*.db
 CLAUDE.md
 GEMINI.md
 GUIDE.md
+
+# AI development artifacts
+plans/
+archives/
