@@ -55,7 +55,11 @@ memory/*.db
 CLAUDE.md
 GEMINI.md
 GUIDE.md
+AGENTS.md
 
 # AI development artifacts
-plans/
+
+# Local agent/tooling configuration
+opencode.json
+
 archives/
