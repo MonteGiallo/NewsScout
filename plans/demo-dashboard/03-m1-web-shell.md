@@ -52,6 +52,16 @@ The project needs a visible product shell before deeper onboarding and integrati
 
 - exact web framework or server approach to use in the Python-first phase
 
+## Completion Protocol
+
+Before closing a substantial step in this milestone:
+
+- update this file status and checklist
+- update `STATUS.md`
+- update `DECISIONS.md` if needed
+- record deferred work explicitly
+- produce a structured handoff in chat
+
 ## Status
 
 - state: pending

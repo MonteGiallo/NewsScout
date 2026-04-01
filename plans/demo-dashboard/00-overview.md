@@ -75,3 +75,40 @@ Out of scope for now:
 - Record non-trivial choices in `DECISIONS.md`
 - Update the matching milestone file when scope or status changes
 - Mark deferred work explicitly instead of silently dropping it
+
+## Execution Protocol
+
+Every operational chat for this initiative should begin by reading:
+
+- `plans/demo-dashboard/00-overview.md`
+- `plans/demo-dashboard/01-architecture.md`
+- `plans/demo-dashboard/02-implementation-order.md`
+- the relevant milestone file
+- `plans/demo-dashboard/STATUS.md`
+- `plans/demo-dashboard/DECISIONS.md`
+
+Every operational chat should then:
+
+- follow the existing plan rather than reinventing scope or architecture
+- make the smallest correct change for the active milestone
+- update the relevant markdown files if real implementation discoveries change the plan
+- record non-essential new work as `deferred` instead of silently expanding scope
+- preserve existing runtime paths unless the milestone explicitly requires deeper change
+
+## Structured Handoff Protocol
+
+Every operational chat should end with a structured handoff that can be pasted into the main coordination chat or the next milestone chat.
+
+Required handoff sections:
+
+- `Branch`
+- `Milestone`
+- `What was done`
+- `Files changed`
+- `Tests run`
+- `Plan updates`
+- `Decisions made`
+- `Deferred / follow-ups`
+- `Recommended next prompt`
+
+The full handoff should appear in the final chat response. A short persistent version should also be reflected in `STATUS.md`.

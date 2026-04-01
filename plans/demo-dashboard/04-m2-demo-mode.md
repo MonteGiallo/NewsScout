@@ -47,6 +47,16 @@ Without a zero-key experience, the dashboard still leaves too much setup frictio
 
 - whether demo mode should use static fixtures, lightweight in-memory scripted responses, or a hybrid
 
+## Completion Protocol
+
+Before closing a substantial step in this milestone:
+
+- update this file status and checklist
+- update `STATUS.md`
+- update `DECISIONS.md` if needed
+- record deferred work explicitly
+- produce a structured handoff in chat
+
 ## Status
 
 - state: pending

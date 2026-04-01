@@ -168,3 +168,13 @@ Validation:
 - Demo mode must be truly zero-key to matter
 - Service extraction must avoid regressions in Telegram paths
 - Documentation must not drift from implementation
+
+## Milestone Completion Protocol
+
+Every milestone completion or substantial milestone step should:
+
+- update the milestone file status and checklist
+- update `STATUS.md`
+- update `DECISIONS.md` if non-trivial choices were made
+- record deferred work explicitly
+- produce a structured handoff in chat

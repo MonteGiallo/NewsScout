@@ -41,6 +41,21 @@
 - update this file after every meaningful milestone change
 - keep deferred work explicit inside milestone files
 
+## Handoff Protocol
+
+- every operational chat should end with a structured handoff in the final response
+- the full handoff is for chat-to-chat continuity
+- this file should keep only a short persistent summary of the latest handoff
+
+## Latest Handoff
+
+- branch: `demo/dashboard-foundation`
+- milestone: M0 Planning And Branching Foundation
+- summary: planning files were created and the planning baseline was committed
+- tests: none; planning-only changes
+- plan updates: handoff and execution protocol still pending at this status snapshot
+- next prompt: update the planning files with the execution protocol and handoff rules, then commit and push the result
+
 ## Validation
 
 - branch `demo/dashboard-foundation` created

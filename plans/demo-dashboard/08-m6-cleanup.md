@@ -45,6 +45,16 @@ The dashboard only reduces onboarding friction if the docs and repository struct
 
 - whether broken examples should be moved to `examples/legacy/` or removed entirely after replacement
 
+## Completion Protocol
+
+Before closing a substantial step in this milestone:
+
+- update this file status and checklist
+- update `STATUS.md`
+- update `DECISIONS.md` if needed
+- record deferred work explicitly
+- produce a structured handoff in chat
+
 ## Status
 
 - state: pending

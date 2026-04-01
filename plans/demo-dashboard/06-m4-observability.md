@@ -45,6 +45,16 @@ Observability strengthens the product story and gives visibility into what the s
 
 - whether in-memory event capture is sufficient for the first iteration
 
+## Completion Protocol
+
+Before closing a substantial step in this milestone:
+
+- update this file status and checklist
+- update `STATUS.md`
+- update `DECISIONS.md` if needed
+- record deferred work explicitly
+- produce a structured handoff in chat
+
 ## Status
 
 - state: pending

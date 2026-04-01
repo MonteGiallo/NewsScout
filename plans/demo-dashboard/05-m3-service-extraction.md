@@ -45,6 +45,16 @@ Current Telegram-oriented flows contain logic the dashboard will need, but the d
 
 - best package location for shared application services within the current repo structure
 
+## Completion Protocol
+
+Before closing a substantial step in this milestone:
+
+- update this file status and checklist
+- update `STATUS.md`
+- update `DECISIONS.md` if needed
+- record deferred work explicitly
+- produce a structured handoff in chat
+
 ## Status
 
 - state: pending

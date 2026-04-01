@@ -44,6 +44,16 @@ Voice is a core differentiator of the project, but it should be integrated in a 
 
 - exact first-phase UX for the voice panel
 
+## Completion Protocol
+
+Before closing a substantial step in this milestone:
+
+- update this file status and checklist
+- update `STATUS.md`
+- update `DECISIONS.md` if needed
+- record deferred work explicitly
+- produce a structured handoff in chat
+
 ## Status
 
 - state: pending
