@@ -5,6 +5,8 @@
 
 An AI-powered news agent that uses Claude's tool-use capability to autonomously search, synthesize, and deliver personalized news. Available via CLI, Telegram bot, and real-time voice interface.
 
+> Start with `DEMO.md` for the canonical outsider demo flow. `README.md` is the landing page and high-level overview; `DEMO.md` is the step-by-step runbook for the first live demo.
+
 ## Features
 
 - **Agentic loop** — Claude autonomously decides when to call search tools, processes results, and synthesizes conversational responses (up to 5 iterations)
@@ -18,7 +20,7 @@ An AI-powered news agent that uses Claude's tool-use capability to autonomously 
 
 ```mermaid
 flowchart TD
-    CLI["CLI<br/>main.py search"]
+    CLI["CLI<br/>main.py demo / search"]
     TG[Telegram Bot]
     VC["Voice<br/>LiveKit"]
 
@@ -64,39 +66,32 @@ flowchart TD
 
 ## Quick Start
 
-### 1. Install dependencies
+For the first external demo, use `DEMO.md` as the canonical contract. It keeps the path narrow: install dependencies, add only the CLI keys, then run the guided demo command.
+
+### First demo path
 
 ```bash
 uv sync
-```
-
-### 2. Configure environment
-
-```bash
 cp .env.example .env
-# Fill in your API keys in .env
+uv run main.py demo --query "AI regulation in Europe"
 ```
 
-**Required keys:** `ANTHROPIC_API_KEY`, `NEWS_API_KEY`, `TAVILY_API_KEY`, `TELEGRAM_BOT_TOKEN`
+For that primary CLI path, fill only these keys in `.env`:
 
-**Voice-only keys:** `DEEPGRAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`
+- `ANTHROPIC_API_KEY`
+- `NEWS_API_KEY`
 
-### 3. Run
+Surface-specific requirements:
 
-```bash
-# CLI — one-shot query
-uv run main.py search "AI regulation in Europe"
+- CLI, primary surface: `ANTHROPIC_API_KEY` + `NEWS_API_KEY`
+- Telegram, optional surface: CLI keys + `TELEGRAM_BOT_TOKEN` + `TAVILY_API_KEY`
+- Voice, deferred surface: `ANTHROPIC_API_KEY` + `NEWS_API_KEY` + `LIVEKIT_API_KEY` + `LIVEKIT_API_SECRET` + `LIVEKIT_URL` + `DEEPGRAM_API_KEY`
 
-# Telegram bot (polling mode)
-uv run python -m interfaces.telegram.bot
-
-# Voice agent (local dev via LiveKit)
-uv run main.py voice dev
-```
+`DEMO.md` contains the full walkthrough, expected output, and fallback guidance for the outsider-first flow.
 
 ## Docker
 
-The recommended way to run the Telegram bot in production.
+Docker remains a secondary, operator-oriented path for running the Telegram bot in production. Start with the CLI demo in `DEMO.md` if you're evaluating the project for the first time.
 
 ```bash
 docker compose up -d
@@ -115,7 +110,7 @@ skills/       → Higher-level workflows (e.g., ArticleAnalyzer)
 interfaces/   → Channel adapters: CLI, Telegram (aiogram), Voice (LiveKit)
 memory/       → SQLite persistence layer (users, topics, seen articles)
 shared/       → Cross-cutting infrastructure: config, logging, backup, health check
-main.py       → Unified CLI entry point (Typer: search | voice)
+main.py       → Unified CLI entry point (Typer: demo | search | voice)
 ```
 
 ## Development
